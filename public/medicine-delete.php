@@ -1,0 +1,33 @@
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/app/bootstrap.php';
+
+require_login();
+require_post();
+csrf_verify();
+
+$id = positive_id(post_string('id'));
+if ($id === null) {
+    render_error_page(404, 'Medicine not found', 'The medicine you are looking for does not exist or was removed.');
+    exit;
+}
+
+$medicine = find_medicine($id);
+if ($medicine === null) {
+    render_error_page(404, 'Medicine not found', 'The medicine you are looking for does not exist or was removed.');
+    exit;
+}
+
+if (!isset($_POST['confirmed'])) {
+    render_page('medicine-delete', [
+        'pageTitle' => 'Delete medicine',
+        'activeNav' => 'inventory',
+        'medicine' => $medicine,
+    ]);
+    exit;
+}
+
+delete_medicine($id);
+flash('success', '“' . $medicine['name'] . '” was deleted from the inventory.');
+redirect('index.php');

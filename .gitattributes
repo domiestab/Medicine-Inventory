@@ -1,0 +1,5 @@
+# Normalise line endings so Docker shell scripts stay executable on Linux.
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
