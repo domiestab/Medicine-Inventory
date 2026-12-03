@@ -6,7 +6,7 @@ A small, dependency-free medicine inventory built with PHP 8.3, PDO, HTML, CSS a
 
 | Role | Created by | Can view, search and filter | Can add, edit and delete medicines | Can manage accounts |
 | --- | --- | --- | --- | --- |
-| **Admin** | `ADMIN_USERNAME` + `ADMIN_PASSWORD_HASH` environment variables | Yes | Yes | Yes |
+| **Admin** | Built-in `doms212` account; override with environment variables | Yes | Yes | Yes |
 | **Staff** | The administrator, from **Accounts** or `tools/account.php` | Yes | Yes | No |
 | **User** | Self-registration with **Create an account** | Yes | No | No |
 | **Guest** | **Continue as guest** on the sign-in page | Yes | No | No |
@@ -25,7 +25,16 @@ Users and Guests may view medicine details and use search, category filters, sor
 
 ### Administrator
 
-The administrator comes from two environment variables:
+The application includes a built-in administrator:
+
+| Field | Value |
+| --- | --- |
+| Username | `doms212` |
+| Password | `domspogi212` |
+
+The password is stored only as a bcrypt hash in `app/auth.php`. Change it before exposing the app publicly.
+
+To add an environment-configured administrator, set both variables. The built-in login remains available:
 
 ```dotenv
 ADMIN_USERNAME=<your admin username>
@@ -38,12 +47,12 @@ Generate the hash locally:
 php tools/hash-password.php "a strong password of at least 12 characters"
 ```
 
-Put the printed hash in `.env` locally, or in the Render dashboard under **Environment**. Keep the hash private. The application never creates, resets or changes the administrator password at startup.
+Put the printed hash in `.env` locally, or in the Render dashboard under **Environment**. Keep the hash private. If the variables are blank, only the built-in administrator can sign in. The application never creates, resets or changes the administrator password at startup.
 
 To reset the administrator password:
 
 1. Generate a new hash with `tools/hash-password.php`.
-2. Replace `ADMIN_PASSWORD_HASH` in `.env`, or in Render's environment settings.
+2. Replace `DEFAULT_ADMIN_PASSWORD_HASH` in `app/auth.php`, or set `ADMIN_PASSWORD_HASH` in `.env` or Render.
 3. Restart/redeploy the service.
 
 This works on Render without shell access.
@@ -89,14 +98,14 @@ An old pending account that signs in is also converted to `user` once.
 php tools/account.php reset-password <username>
 ```
 
-The administrator password is not reset from the Accounts page. Use the environment-variable procedure above.
+The administrator password is not reset from the Accounts page. Use the built-in/override procedure above.
 
 ### On Render without paid shell access
 
-1. Set `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` in the Render service environment.
+1. Use the built-in administrator, or set `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` in the Render service environment to override it.
 2. Sign in as the administrator and open **Accounts**.
 3. Create Staff accounts and reset Staff/User passwords there.
-4. To reset the administrator password, generate a hash locally and update `ADMIN_PASSWORD_HASH` in Render.
+4. To reset the administrator password, generate a hash locally and update `ADMIN_PASSWORD_HASH` in Render, or replace `DEFAULT_ADMIN_PASSWORD_HASH` in the code.
 
 No shell or paid plan is required for these steps.
 
@@ -114,10 +123,10 @@ No shell or paid plan is required for these steps.
 | `DB_USER` | `root` | Database user. |
 | `DB_PASSWORD` | empty | Database password. |
 | `DB_SSLMODE` | empty | Optional PostgreSQL SSL mode, such as `require`. |
-| `ADMIN_USERNAME` | empty | Administrator login name. |
-| `ADMIN_PASSWORD_HASH` | empty | Bcrypt hash of the administrator password. Never the plaintext password. |
+| `ADMIN_USERNAME` | empty | Extra administrator login name. The built-in `doms212` always works. |
+| `ADMIN_PASSWORD_HASH` | empty | Bcrypt hash for the extra environment administrator. Never store the plaintext password. |
 
-Do not commit `.env`, database URLs, password hashes or plaintext passwords.
+Do not commit `.env`, database URLs or additional password hashes. The built-in demo credentials above are intentionally public; replace them before a real deployment.
 
 ## Local setup with XAMPP
 
@@ -150,8 +159,9 @@ DB_PORT=3306
 DB_NAME=medicine_inventory
 DB_USER=root
 DB_PASSWORD=
-ADMIN_USERNAME=<your admin username>
-ADMIN_PASSWORD_HASH=<bcrypt hash>
+# Optional extra administrator login; the built-in account still works.
+ADMIN_USERNAME=
+ADMIN_PASSWORD_HASH=
 ```
 
 5. Create the schema, convert any old pending accounts and optionally add demo medicines:
@@ -183,14 +193,15 @@ Local credentials belong in `ACCOUNTS.local.md`, which is ignored by git and Doc
 APP_ENV=production
 APP_TIMEZONE=Asia/Manila
 DATABASE_URL=<Render Internal Database URL>
-ADMIN_USERNAME=<your admin username>
-ADMIN_PASSWORD_HASH=<bcrypt hash>
+# Optional extra administrator login; the built-in account still works.
+ADMIN_USERNAME=
+ADMIN_PASSWORD_HASH=
 ```
 
 5. Deploy. `docker/entrypoint.sh` listens on Render's `PORT`, runs `tools/db-init.php` to create missing tables and convert old pending accounts, then starts Apache.
 6. Open the service, sign in as the administrator and verify the inventory.
 7. Create Staff accounts from **Accounts**. Staff and Users can sign in immediately.
-8. Generate the administrator hash locally; you do not need a Render shell to reset the administrator password.
+8. The built-in administrator needs no Render shell. To change its password, update `DEFAULT_ADMIN_PASSWORD_HASH` in the code or set `ADMIN_PASSWORD_HASH` in Render.
 
 The container never writes demo data automatically. To seed a fresh demo database, run `php tools/db-init.php --seed` in the Render shell if available, or from a machine with `pdo_pgsql` and `DATABASE_URL` set to Render's external database URL.
 
@@ -246,9 +257,9 @@ Use a disposable test database. The test creates and removes its own medicines a
 - Confirm the database exists and the schema was created.
 - Confirm `pdo_mysql` or `pdo_pgsql` is enabled.
 
-**Administrator sign-in is not configured**
+**Built-in administrator sign-in fails**
 
-Set both `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH`, then restart or redeploy. Generate the hash with `tools/hash-password.php`.
+Use username `doms212` and password `domspogi212`. The built-in login works even when `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` are set; a malformed env admin only affects that extra login.
 
 **A User sees no Add/Edit/Delete buttons**
 

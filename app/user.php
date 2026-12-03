@@ -40,12 +40,12 @@ function is_reserved_username(string $username): bool
 {
     $username = normalize_username($username);
 
-    if (in_array($username, ['admin', 'guest', 'root'], true)) {
+    if (in_array($username, ['admin', 'guest', 'root', DEFAULT_ADMIN_USERNAME], true)) {
         return true;
     }
 
-    $admin = normalize_username((string) env('ADMIN_USERNAME', ''));
-    return $admin !== '' && $username === $admin;
+    $envAdmin = normalize_username((string) env('ADMIN_USERNAME', ''));
+    return $envAdmin !== '' && $username === $envAdmin;
 }
 
 /**

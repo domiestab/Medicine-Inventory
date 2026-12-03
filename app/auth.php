@@ -20,12 +20,33 @@ const ROLE_USER = 'user';
 const ROLE_GUEST = 'guest';
 const ROLE_PENDING = 'pending';
 
+// Built-in administrator credentials. The password is stored only as a
+// bcrypt hash. Setting both environment variables adds a second admin login.
+const DEFAULT_ADMIN_USERNAME = 'doms212';
+const DEFAULT_ADMIN_PASSWORD_HASH = '$2y$10$raET9xmJ4/c536DXFjp5HeAxKjirY4d8JcW6qiguG0wdASvihms/.';
+
+function admin_credentials_match(string $username, string $password): bool
+{
+    $username = normalize_username($username);
+
+    if (hash_equals(DEFAULT_ADMIN_USERNAME, $username)
+        && password_verify($password, DEFAULT_ADMIN_PASSWORD_HASH)) {
+        return true;
+    }
+
+    // An environment admin remains valid alongside the built-in account.
+    $envUsername = normalize_username((string) env('ADMIN_USERNAME', ''));
+    $envHash = trim((string) env('ADMIN_PASSWORD_HASH', ''));
+
+    return $envUsername !== ''
+        && $envHash !== ''
+        && hash_equals($envUsername, $username)
+        && password_verify($password, $envHash);
+}
+
 function login_configured(): bool
 {
-    $username = env('ADMIN_USERNAME', '');
-    $hash = env('ADMIN_PASSWORD_HASH', '');
-
-    return $username !== null && $username !== '' && $hash !== null && $hash !== '';
+    return true;
 }
 
 function is_logged_in(): bool
@@ -160,8 +181,8 @@ function require_admin(): void
 }
 
 /**
- * Attempt a login for the environment admin or a database-backed account.
- * The stored role decides whether the session can manage inventory.
+ * Attempt a login for the built-in/environment admin or a database-backed
+ * account. The stored role decides whether the session can manage inventory.
  * Returns an error message, or null on success.
  */
 function attempt_login(string $username, string $password): ?string
@@ -172,20 +193,13 @@ function attempt_login(string $username, string $password): ?string
         return 'Too many failed attempts. Please try again in ' . $seconds . ' second' . ($seconds === 1 ? '' : 's') . '.';
     }
 
-    $expectedUsername = normalize_username((string) env('ADMIN_USERNAME', ''));
-    $hash = (string) env('ADMIN_PASSWORD_HASH', '');
-
     // A valid bcrypt hash keeps timing comparable when the username is unknown.
     $dummyHash = '$2y$10$7EqJtq98hPqEX7fNZaFWoO5u5K5Q0G6c1b7JvQ7j8sB3x1o5T8y1u';
 
     $user = find_user_by_username($username);
     $accountHash = is_array($user) ? (string) ($user['password_hash'] ?? '') : '';
 
-    $adminMatches = $expectedUsername !== ''
-        && hash_equals($expectedUsername, normalize_username($username))
-        && password_verify($password, $hash !== '' ? $hash : $dummyHash);
-
-    if ($adminMatches) {
+    if (admin_credentials_match($username, $password)) {
         start_authenticated_session($username, ROLE_ADMIN);
         return null;
     }

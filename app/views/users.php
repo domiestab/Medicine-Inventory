@@ -162,8 +162,9 @@ $formError = $errors['form'] ?? '';
     <div class="form-section">
         <h2 id="reset-password-heading">Reset an account password</h2>
         <p class="form-hint">
-            The administrator account is not listed. To change it, generate a new
-            <code>ADMIN_PASSWORD_HASH</code> and update the environment variable.
+            The administrator account is not listed. To change the built-in
+            password, update <code>DEFAULT_ADMIN_PASSWORD_HASH</code> in
+            <code>app/auth.php</code>, or set an environment admin hash.
         </p>
 
         <?php if ($accounts === []): ?>
