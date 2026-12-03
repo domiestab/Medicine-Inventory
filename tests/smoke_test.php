@@ -438,6 +438,292 @@ check('Inventory is protected after logout', $response['status'] === 302
     && str_contains($response['headers']['location'] ?? '', 'login.php'));
 
 // ---------------------------------------------------------------------------
+// Roles, self-registration and account management
+// ---------------------------------------------------------------------------
+function db_account(string $username): ?array
+{
+    $statement = db()->prepare('SELECT * FROM users WHERE username = :username LIMIT 1');
+    $statement->execute(['username' => $username]);
+    $row = $statement->fetch();
+    return is_array($row) ? $row : null;
+}
+
+function login_with(string $name, string $secret): array
+{
+    $page = request('GET', '/login.php');
+    return request('POST', '/login.php', [
+        'csrf_token' => csrf($page['body']),
+        'username' => $name,
+        'password' => $secret,
+    ]);
+}
+
+function sign_out(): array
+{
+    $page = request('GET', '/index.php');
+    return request('POST', '/logout.php', ['csrf_token' => csrf($page['body'])]);
+}
+
+$userName = 'zz_role_user_' . substr($suffix, -8);
+$staffName = 'zz_role_staff_' . substr($suffix, -8);
+$pendingName = 'zz_role_pending_' . substr($suffix, -6);
+$disabledName = 'zz_role_disabled_' . substr($suffix, -6);
+$roleMedicine = 'ZZ Role Medicine ' . $suffix;
+$staffMedicine = 'ZZ Role Staff Medicine ' . $suffix;
+$testPassword = 'RoleTestPass_' . substr($suffix, -6) . '!1';
+$newPassword = 'RoleResetPass_' . substr($suffix, -6) . '!1';
+
+db()->prepare("DELETE FROM users WHERE username LIKE 'zz_role_%' ")->execute();
+db()->prepare("DELETE FROM medicines WHERE name LIKE 'ZZ Role %'")->execute();
+
+// The administrator creates a Staff account from the Accounts page.
+$response = login_with($username, $password);
+check('Administrator can sign in again', $response['status'] === 302, (string) $response['status']);
+
+$response = request('GET', '/users.php');
+$accountsPage = $response['body'];
+check('Accounts page renders for the administrator', $response['status'] === 200
+    && str_contains($accountsPage, 'Create a staff account'));
+check('Accounts page has no pending-approval flow', !str_contains($accountsPage, 'waiting for approval'));
+
+$response = request('POST', '/users.php', [
+    'csrf_token' => csrf($accountsPage),
+    'action' => 'create-staff',
+    'username' => $staffName,
+    'password' => $testPassword,
+    'password_confirmation' => $testPassword,
+]);
+check('Administrator creates a staff account', $response['status'] === 302, (string) $response['status']);
+$staffAccount = db_account($staffName);
+check('Created staff account has the staff role', $staffAccount !== null && $staffAccount['role'] === 'staff');
+
+// Create one medicine the User role must not be able to change.
+$response = request('GET', '/medicine-create.php');
+$response = request('POST', '/medicine-create.php', [
+    'csrf_token' => csrf($response['body']),
+    'name' => $roleMedicine,
+    'generic_name' => 'Role Test Generic',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '5',
+    'price' => '1.00',
+    'expiration_date' => date('Y-m-d', strtotime('+100 days')),
+    'description' => 'Created for role tests.',
+]);
+$roleMedicineRow = db_row($roleMedicine);
+check('Administrator can create a role test medicine', $response['status'] === 302 && $roleMedicineRow !== null);
+$roleMedicineId = (int) ($roleMedicineRow['id'] ?? 0);
+
+check('Administrator signs out', sign_out()['status'] === 302);
+
+// Self-registration creates and signs in a User. A posted admin role is ignored.
+$response = request('GET', '/register.php');
+$registerToken = csrf($response['body']);
+$response = request('POST', '/register.php', [
+    'csrf_token' => $registerToken,
+    'username' => $userName,
+    'password' => $testPassword,
+    'password_confirmation' => $testPassword,
+    'role' => 'admin',
+]);
+check('Registration signs the user in immediately', $response['status'] === 302
+    && str_contains($response['headers']['location'] ?? '', 'index.php'), (string) $response['status']);
+$registered = db_account($userName);
+check('Registration creates a user account, not staff or admin', $registered !== null && $registered['role'] === 'user',
+    (string) ($registered['role'] ?? 'missing'));
+
+$response = request('GET', '/index.php');
+$userIndex = $response['body'];
+check('User sees the inventory', $response['status'] === 200 && str_contains($userIndex, 'Total medicines'));
+check('User badge shows the User role', str_contains($userIndex, '>User<'));
+check('User does not see Add medicine', !str_contains($userIndex, '>Add medicine<'));
+check('User does not see Accounts navigation', !str_contains($userIndex, '>Accounts<'));
+$userToken = csrf($userIndex);
+
+$response = request('GET', '/medicine-view.php?id=' . $roleMedicineId);
+check('User can view a medicine', $response['status'] === 200 && str_contains($response['body'], $roleMedicine));
+$response = request('GET', '/index.php?q=' . urlencode('Role Medicine'));
+check('User can search the inventory', $response['status'] === 200 && str_contains($response['body'], $roleMedicine));
+
+$response = request('GET', '/medicine-create.php');
+check('User direct create page is forbidden', $response['status'] === 403, (string) $response['status']);
+$response = request('GET', '/users.php');
+check('User direct accounts page is forbidden', $response['status'] === 403, (string) $response['status']);
+
+$response = request('POST', '/medicine-create.php', [
+    'csrf_token' => $userToken,
+    'name' => 'ZZ Role User Hack ' . $suffix,
+    'generic_name' => 'Blocked',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '1',
+    'price' => '1.00',
+    'expiration_date' => date('Y-m-d'),
+]);
+check('User direct create request is forbidden', $response['status'] === 403, (string) $response['status']);
+check('User direct create request inserts nothing', db_row('ZZ Role User Hack ' . $suffix) === null);
+
+$response = request('POST', '/medicine-edit.php?id=' . $roleMedicineId, [
+    'csrf_token' => $userToken,
+    'name' => 'ZZ Role Hacked',
+    'generic_name' => 'Blocked',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '1',
+    'price' => '1.00',
+    'expiration_date' => date('Y-m-d'),
+]);
+check('User direct edit request is forbidden', $response['status'] === 403, (string) $response['status']);
+check('User direct edit request changes nothing', db_row($roleMedicine) !== null);
+
+$response = request('POST', '/medicine-delete.php', [
+    'csrf_token' => $userToken,
+    'id' => (string) $roleMedicineId,
+    'confirmed' => '1',
+]);
+check('User direct delete request is forbidden', $response['status'] === 403, (string) $response['status']);
+check('User direct delete request keeps the row', db_row($roleMedicine) !== null);
+
+check('User signs out', sign_out()['status'] === 302);
+
+// Guest is read-only even with a valid CSRF token.
+$response = request('GET', '/login.php');
+$guestToken = csrf($response['body']);
+$response = request('POST', '/login.php', [
+    'csrf_token' => $guestToken,
+    'action' => 'guest',
+]);
+check('Guest can continue', $response['status'] === 302);
+$response = request('GET', '/index.php');
+$guestIndex = $response['body'];
+check('Guest sees the inventory', $response['status'] === 200 && str_contains($guestIndex, '>Guest<'));
+$guestToken = csrf($guestIndex);
+
+$response = request('POST', '/medicine-create.php', [
+    'csrf_token' => $guestToken,
+    'name' => 'ZZ Role Guest Hack ' . $suffix,
+    'generic_name' => 'Blocked',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '1',
+    'price' => '1.00',
+    'expiration_date' => date('Y-m-d'),
+]);
+check('Guest direct create request is forbidden', $response['status'] === 403, (string) $response['status']);
+check('Guest direct create request inserts nothing', db_row('ZZ Role Guest Hack ' . $suffix) === null);
+$response = request('POST', '/medicine-delete.php', [
+    'csrf_token' => $guestToken,
+    'id' => (string) $roleMedicineId,
+    'confirmed' => '1',
+]);
+check('Guest direct delete request is forbidden', $response['status'] === 403);
+check('Guest direct delete request keeps the row', db_row($roleMedicine) !== null);
+check('Guest direct accounts page is forbidden', request('GET', '/users.php')['status'] === 403);
+check('Guest signs out', sign_out()['status'] === 302);
+
+// Staff can sign in and manage medicines, but cannot manage accounts.
+check('Staff can sign in with the created password', login_with($staffName, $testPassword)['status'] === 302);
+$response = request('GET', '/index.php');
+$staffIndex = $response['body'];
+check('Staff badge shows the Staff role', str_contains($staffIndex, '>Staff<'));
+check('Staff sees Add medicine', str_contains($staffIndex, '>Add medicine<'));
+check('Staff cannot see Accounts navigation', !str_contains($staffIndex, '>Accounts<'));
+$staffToken = csrf($staffIndex);
+
+$response = request('GET', '/medicine-create.php');
+$response = request('POST', '/medicine-create.php', [
+    'csrf_token' => csrf($response['body']),
+    'name' => $staffMedicine,
+    'generic_name' => 'Staff Generic',
+    'category' => 'Other',
+    'dosage' => '2 tablets',
+    'quantity' => '3',
+    'price' => '2.00',
+    'expiration_date' => date('Y-m-d', strtotime('+60 days')),
+    'description' => 'Staff CRUD test.',
+]);
+$staffMedicineRow = db_row($staffMedicine);
+check('Staff can create a medicine', $response['status'] === 302 && $staffMedicineRow !== null);
+$staffMedicineId = (int) ($staffMedicineRow['id'] ?? 0);
+
+$response = request('GET', '/medicine-edit.php?id=' . $staffMedicineId);
+$response = request('POST', '/medicine-edit.php?id=' . $staffMedicineId, [
+    'csrf_token' => csrf($response['body']),
+    'name' => $staffMedicine,
+    'generic_name' => 'Staff Generic Updated',
+    'category' => 'Other',
+    'dosage' => '2 tablets',
+    'quantity' => '4',
+    'price' => '2.50',
+    'expiration_date' => date('Y-m-d', strtotime('+70 days')),
+    'description' => 'Staff CRUD test updated.',
+]);
+$staffMedicineRow = db_row($staffMedicine);
+check('Staff can edit a medicine', $response['status'] === 302
+    && $staffMedicineRow !== null && (int) $staffMedicineRow['quantity'] === 4);
+
+$response = request('GET', '/medicine-view.php?id=' . $staffMedicineId);
+$response = request('POST', '/medicine-delete.php', [
+    'csrf_token' => csrf($response['body']),
+    'id' => (string) $staffMedicineId,
+    'confirmed' => '1',
+]);
+check('Staff can delete a medicine', $response['status'] === 302 && db_row($staffMedicine) === null);
+
+$response = request('POST', '/users.php', [
+    'csrf_token' => $staffToken,
+    'action' => 'create-staff',
+    'username' => 'zz_role_escalate_' . substr($suffix, -6),
+    'password' => $testPassword,
+    'password_confirmation' => $testPassword,
+]);
+check('Staff direct account creation is forbidden', $response['status'] === 403, (string) $response['status']);
+check('Staff direct account creation inserts nothing', db_account('zz_role_escalate_' . substr($suffix, -6)) === null);
+check('Staff signs out', sign_out()['status'] === 302);
+
+// The administrator resets a Staff password from the Accounts page.
+check('Administrator can sign in for the reset', login_with($username, $password)['status'] === 302);
+$response = request('GET', '/users.php');
+$staffId = (int) ($staffAccount['id'] ?? 0);
+$response = request('POST', '/users.php', [
+    'csrf_token' => csrf($response['body']),
+    'action' => 'reset-password',
+    'account_id' => (string) $staffId,
+    'password' => $newPassword,
+    'password_confirmation' => $newPassword,
+]);
+check('Administrator resets a staff password', $response['status'] === 302);
+check('Administrator signs out after the reset', sign_out()['status'] === 302);
+
+$response = login_with($staffName, $testPassword);
+check('Old staff password is rejected', $response['status'] === 200
+    && str_contains($response['body'], 'Invalid username or password.'));
+check('New staff password is accepted', login_with($staffName, $newPassword)['status'] === 302);
+check('Reset staff account signs out', sign_out()['status'] === 302);
+
+// Old pending accounts become Users; staff and disabled rows are untouched.
+$pendingHash = password_hash($testPassword, PASSWORD_DEFAULT);
+$insert = db()->prepare('INSERT INTO users (username, password_hash, role) VALUES (:username, :hash, :role)');
+$insert->execute(['username' => $pendingName, 'hash' => $pendingHash, 'role' => 'pending']);
+$insert->execute(['username' => $disabledName, 'hash' => $pendingHash, 'role' => 'disabled']);
+$converted = migrate_pending_users();
+check('Pending accounts are converted to User', $converted >= 1
+    && (db_account($pendingName)['role'] ?? '') === 'user');
+check('Existing staff role is unchanged by the conversion', (db_account($staffName)['role'] ?? '') === 'staff');
+check('Disabled accounts are not reactivated', (db_account($disabledName)['role'] ?? '') === 'disabled');
+
+$response = login_with($pendingName, $testPassword);
+check('Converted pending account can sign in as User', $response['status'] === 302);
+$response = request('GET', '/index.php');
+check('Converted account has User permissions', str_contains($response['body'], '>User<') && !str_contains($response['body'], '>Add medicine<'));
+check('Converted account signs out', sign_out()['status'] === 302);
+
+$deleteAccounts = db()->prepare("DELETE FROM users WHERE username LIKE 'zz_role_%' ");
+$deleteAccounts->execute();
+$deleteRoleMedicines = db()->prepare("DELETE FROM medicines WHERE name LIKE 'ZZ Role %'");
+$deleteRoleMedicines->execute();
+
+// ---------------------------------------------------------------------------
 // Final checks
 // ---------------------------------------------------------------------------
 $cleanup->execute();

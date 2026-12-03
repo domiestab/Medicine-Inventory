@@ -18,13 +18,13 @@ CREATE INDEX IF NOT EXISTS idx_medicines_name ON medicines (name);
 CREATE INDEX IF NOT EXISTS idx_medicines_category ON medicines (category);
 CREATE INDEX IF NOT EXISTS idx_medicines_expiration_date ON medicines (expiration_date);
 
--- Staff accounts created through the registration form. New accounts start
--- as 'pending' until an administrator approves them. The single administrator
+-- Staff and user accounts. Self-registration creates a 'user' account;
+-- only the administrator can create 'staff' accounts. The single administrator
 -- stays in the environment, not in this table.
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     username VARCHAR(30) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(20) NOT NULL DEFAULT 'pending',
+    role VARCHAR(20) NOT NULL DEFAULT 'user',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

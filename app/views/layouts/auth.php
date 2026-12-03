@@ -52,12 +52,12 @@
                     </li>
                     <li>
                         <span class="auth-points__icon" aria-hidden="true"><?= icon('shield') ?></span>
-                        <span><strong>Authorized access</strong><br>Inventory changes stay behind a secure staff login.</span>
+                        <span><strong>Authorized access</strong><br>Inventory changes stay behind a secure account login.</span>
                     </li>
                 </ul>
             </div>
 
-            <p class="auth-panel__foot">For authorized clinic and pharmacy staff only.</p>
+            <p class="auth-panel__foot">For authorized clinic and pharmacy accounts only.</p>
         </section>
 
         <section class="auth-form-area">

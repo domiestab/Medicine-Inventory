@@ -12,7 +12,7 @@ $canManage = can_manage_inventory();
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="MediTrack is a secure medicine inventory for authorized clinic staff.">
+    <meta name="description" content="MediTrack is a secure medicine inventory for authorized clinic accounts.">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($pageTitle) ?> · MediTrack</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -82,7 +82,7 @@ $canManage = can_manage_inventory();
 
     <footer class="site-footer">
         <div class="container site-footer__inner">
-            <p>&copy; <?= e(date('Y')) ?> MediTrack. Medicine inventory for authorized clinic staff.</p>
+            <p>&copy; <?= e(date('Y')) ?> MediTrack. Medicine inventory for authorized clinic accounts.</p>
             <p>Keep stock counts and expiry dates up to date.</p>
         </div>
     </footer>

@@ -6,9 +6,9 @@ $username = $username ?? '';
 ?>
 <section class="auth-card" aria-labelledby="register-title">
     <header class="auth-card__head">
-        <p class="eyebrow">Staff access</p>
+        <p class="eyebrow">Create account</p>
         <h1 id="register-title">Create an account</h1>
-        <p>Register a staff account to add and manage medicines. An administrator reviews each request before the account can sign in.</p>
+        <p>Create a user account to view, search and filter medicines. Staff accounts are created by the administrator.</p>
     </header>
 
     <?php if (isset($errors['form'])): ?>
@@ -111,7 +111,7 @@ $username = $username ?? '';
 
         <button class="btn btn--primary btn--block" type="submit">
             <?= icon('user') ?>
-            <span>Create account</span>
+            <span>Create user account</span>
         </button>
     </form>
 

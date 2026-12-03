@@ -8,9 +8,9 @@ $loggedOut = $loggedOut ?? false;
 ?>
 <section class="auth-card" aria-labelledby="login-title">
     <header class="auth-card__head">
-        <p class="eyebrow">Staff access</p>
+        <p class="eyebrow">Account access</p>
         <h1 id="login-title">Welcome back</h1>
-        <p>Sign in to view and manage the medicine inventory.</p>
+        <p>Sign in to view or manage the medicine inventory.</p>
     </header>
 
     <?php if ($loggedOut): ?>
@@ -106,7 +106,7 @@ $loggedOut = $loggedOut ?? false;
             <span>Continue as guest</span>
         </button>
     </form>
-    <p class="auth-guest-hint">Guest access is read-only. Sign in as staff to make changes.</p>
+    <p class="auth-guest-hint">Guests and users can view the inventory. Sign in as staff to make changes.</p>
 
     <p class="auth-card__switch">
         New here?
@@ -115,6 +115,6 @@ $loggedOut = $loggedOut ?? false;
 
     <p class="auth-card__note">
         <?= icon('shield') ?>
-        <span>Access is limited to authorized clinic staff. Sign out when you leave a shared device.</span>
+        <span>Access is limited to authorized clinic accounts. Sign out when you leave a shared device.</span>
     </p>
 </section>

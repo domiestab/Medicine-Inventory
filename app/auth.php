@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 /**
- * Authentication for three kinds of visitors:
+ * Authentication for four kinds of visitors:
  *
  *  - admin:  the single administrator configured through environment variables
- *  - staff:  accounts registered through the sign-up form and stored in MySQL
+ *  - staff:  accounts created by the administrator and stored in the database
+ *  - user:   self-registered accounts that can view the inventory
  *  - guest:  a read-only session that can browse the inventory
  *
  * No plaintext password is stored in the repository or the database.
@@ -15,6 +16,7 @@ const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_LOCK_SECONDS = 60;
 const ROLE_ADMIN = 'admin';
 const ROLE_STAFF = 'staff';
+const ROLE_USER = 'user';
 const ROLE_GUEST = 'guest';
 const ROLE_PENDING = 'pending';
 
@@ -61,8 +63,19 @@ function is_admin(): bool
     return current_role() === ROLE_ADMIN;
 }
 
+function is_staff(): bool
+{
+    return current_role() === ROLE_STAFF;
+}
+
+function is_user(): bool
+{
+    return current_role() === ROLE_USER;
+}
+
 /**
- * Staff and admin accounts may change inventory records. Guests may only read.
+ * Staff and admin accounts may change inventory records. Users and guests
+ * may only read.
  */
 function can_manage_inventory(): bool
 {
@@ -76,8 +89,9 @@ function role_label(?string $role = null): string
     return match ($role) {
         ROLE_ADMIN => 'Administrator',
         ROLE_STAFF => 'Staff',
+        ROLE_USER => 'User',
         ROLE_GUEST => 'Guest',
-        ROLE_PENDING => 'Awaiting approval',
+        ROLE_PENDING => 'User',
         default => 'Visitor',
     };
 }
@@ -115,7 +129,7 @@ function require_editor(): void
         render_error_page(
             403,
             'Read-only access',
-            'Guest accounts can browse the inventory but cannot add, edit or delete medicines. Create an account or sign in as staff to make changes.',
+            'User and guest accounts can browse the inventory but cannot add, edit or delete medicines. Sign in as staff to make changes.',
             null,
             true
         );
@@ -124,12 +138,12 @@ function require_editor(): void
 }
 
 /**
- * Require the environment administrator for account approval pages.
+ * Require the environment administrator for account management.
  */
 function require_admin(): void
 {
     if (!is_logged_in()) {
-        flash('info', 'Sign in as the administrator to review staff accounts.');
+        flash('info', 'Sign in as the administrator to manage accounts.');
         redirect('login.php');
     }
 
@@ -137,7 +151,7 @@ function require_admin(): void
         render_error_page(
             403,
             'Administrator access only',
-            'Only the administrator can review and approve staff accounts.',
+            'Only the administrator can manage staff and user accounts.',
             null,
             true
         );
@@ -146,7 +160,8 @@ function require_admin(): void
 }
 
 /**
- * Attempt a login for the environment admin or a registered staff account.
+ * Attempt a login for the environment admin or a database-backed account.
+ * The stored role decides whether the session can manage inventory.
  * Returns an error message, or null on success.
  */
 function attempt_login(string $username, string $password): ?string
@@ -157,7 +172,7 @@ function attempt_login(string $username, string $password): ?string
         return 'Too many failed attempts. Please try again in ' . $seconds . ' second' . ($seconds === 1 ? '' : 's') . '.';
     }
 
-    $expectedUsername = (string) env('ADMIN_USERNAME', '');
+    $expectedUsername = normalize_username((string) env('ADMIN_USERNAME', ''));
     $hash = (string) env('ADMIN_PASSWORD_HASH', '');
 
     // A valid bcrypt hash keeps timing comparable when the username is unknown.
@@ -167,7 +182,7 @@ function attempt_login(string $username, string $password): ?string
     $accountHash = is_array($user) ? (string) ($user['password_hash'] ?? '') : '';
 
     $adminMatches = $expectedUsername !== ''
-        && hash_equals($expectedUsername, $username)
+        && hash_equals($expectedUsername, normalize_username($username))
         && password_verify($password, $hash !== '' ? $hash : $dummyHash);
 
     if ($adminMatches) {
@@ -176,11 +191,19 @@ function attempt_login(string $username, string $password): ?string
     }
 
     if (is_array($user) && $accountHash !== '' && password_verify($password, $accountHash)) {
-        if (($user['role'] ?? '') === ROLE_PENDING) {
-            return 'Your account is waiting for administrator approval.';
+        $role = strtolower((string) ($user['role'] ?? ''));
+
+        // Older registrations started as 'pending'. They are user accounts now.
+        if ($role === ROLE_PENDING) {
+            promote_pending_user((int) ($user['id'] ?? 0));
+            $role = ROLE_USER;
         }
 
-        start_authenticated_session((string) $user['username'], ROLE_STAFF);
+        if (!in_array($role, [ROLE_STAFF, ROLE_USER], true)) {
+            return 'This account is disabled. Contact the administrator.';
+        }
+
+        start_authenticated_session((string) $user['username'], $role);
         return null;
     }
 

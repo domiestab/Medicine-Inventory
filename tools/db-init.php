@@ -86,6 +86,14 @@ try {
 
     fwrite(STDOUT, sprintf("Schema ready (%s): %d statements from %s\n", $driver, $count, $schemaFile));
 
+    // One-way, idempotent migration for registrations created before accounts
+    // became immediate Users. Only role='pending' rows are touched; admin,
+    // staff, user and any other existing accounts keep their data and role.
+    $converted = migrate_pending_users();
+    if ($converted > 0) {
+        fwrite(STDOUT, sprintf("Converted %d pending account(s) to User.\n", $converted));
+    }
+
     $seedRequested = in_array('--seed', $argv, true);
 
     if ($seedRequested) {

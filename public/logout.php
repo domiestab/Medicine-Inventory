@@ -10,6 +10,6 @@ if (!is_logged_in()) {
 }
 
 csrf_verify();
-logout_admin();
+logout_user();
 
 redirect('login.php?logged_out=1');

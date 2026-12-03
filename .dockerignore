@@ -3,6 +3,7 @@
 .env
 .env.*
 !.env.example
+ACCOUNTS.local.md
 .vscode
 .idea
 tests

@@ -2,9 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Registered staff accounts. The single administrator still comes from the
- * environment, while staff accounts are stored in the database with bcrypt
- * password hashes.
+ * Database-backed accounts.
+ *
+ * Self-registration always creates a read-only "user" account. Staff accounts
+ * can only be created by the administrator, either from the Accounts page or
+ * with tools/account.php. The single administrator still comes from the
+ * environment and is never stored in the users table.
  */
 
 function normalize_username(string $username): string
@@ -85,8 +88,55 @@ function validate_registration(array $input): array
     return [$data, $errors];
 }
 
+/**
+ * @return array{0: string, 1: array<string, string>}
+ */
+function validate_password_reset(array $input): array
+{
+    $password = is_string($input['password'] ?? null) ? $input['password'] : '';
+    $confirmation = is_string($input['password_confirmation'] ?? null) ? $input['password_confirmation'] : '';
+    $errors = [];
+
+    if ($password === '') {
+        $errors['password'] = 'Enter a new password.';
+    } elseif (strlen($password) < 8) {
+        $errors['password'] = 'The password must be at least 8 characters.';
+    } elseif (strlen($password) > 72) {
+        $errors['password'] = 'The password must be 72 characters or fewer.';
+    }
+
+    if ($confirmation === '') {
+        $errors['password_confirmation'] = 'Repeat the new password.';
+    } elseif ($confirmation !== $password) {
+        $errors['password_confirmation'] = 'The passwords do not match.';
+    }
+
+    return [$password, $errors];
+}
+
+/**
+ * Self-registration entry point. The role is fixed here on the server, so a
+ * posted "role=staff" or "role=admin" field can never elevate the account.
+ */
 function create_user(string $username, string $password): void
 {
+    create_account($username, $password, ROLE_USER);
+}
+
+/**
+ * Administrator-only action. Callers must enforce require_admin() first.
+ */
+function create_staff_account(string $username, string $password): void
+{
+    create_account($username, $password, ROLE_STAFF);
+}
+
+function create_account(string $username, string $password, string $role): void
+{
+    if (!in_array($role, [ROLE_USER, ROLE_STAFF], true)) {
+        throw new InvalidArgumentException('Only user or staff accounts can be created.');
+    }
+
     $hash = password_hash($password, PASSWORD_DEFAULT);
     if ($hash === false) {
         throw new RuntimeException('Could not create the account password hash.');
@@ -100,62 +150,92 @@ function create_user(string $username, string $password): void
     $statement->execute([
         'username' => normalize_username($username),
         'password_hash' => $hash,
-        'role' => ROLE_PENDING,
+        'role' => $role,
     ]);
 }
 
 /**
  * @return array<int, array<string, mixed>>
  */
-function find_pending_users(): array
+function list_accounts(): array
 {
     try {
         $statement = db()->query(
-            "SELECT id, username, created_at FROM users WHERE role = 'pending' ORDER BY created_at ASC, id ASC"
+            "SELECT id, username, role, created_at
+             FROM users
+             WHERE role IN ('staff', 'user')
+             ORDER BY CASE WHEN role = 'staff' THEN 0 ELSE 1 END, username ASC"
         );
-        $users = $statement->fetchAll();
+        $accounts = $statement->fetchAll();
     } catch (PDOException $exception) {
-        error_log('[MediTrack] Could not read pending accounts: ' . $exception->getMessage());
+        error_log('[MediTrack] Could not list accounts: ' . $exception->getMessage());
         return [];
     }
 
-    return is_array($users) ? $users : [];
-}
-
-function count_pending_users(): int
-{
-    try {
-        $statement = db()->query("SELECT COUNT(*) FROM users WHERE role = 'pending'");
-        return (int) $statement->fetchColumn();
-    } catch (PDOException $exception) {
-        error_log('[MediTrack] Could not count pending accounts: ' . $exception->getMessage());
-        return 0;
-    }
+    return is_array($accounts) ? $accounts : [];
 }
 
 /**
- * Promote a pending account to staff. Returns false when no pending account
- * with that id exists.
+ * Reset a staff or user password. The environment administrator cannot be
+ * changed here; change ADMIN_PASSWORD_HASH instead.
  */
-function approve_user(int $id): bool
+function reset_user_password(int $id, string $password): bool
 {
+    if ($id <= 0) {
+        return false;
+    }
+
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+    if ($hash === false) {
+        throw new RuntimeException('Could not create the account password hash.');
+    }
+
+    $statement = db()->prepare(
+        "UPDATE users
+         SET password_hash = :password_hash
+         WHERE id = :id AND role IN ('staff', 'user')"
+    );
+    $statement->execute([
+        'password_hash' => $hash,
+        'id' => $id,
+    ]);
+
+    return $statement->rowCount() > 0;
+}
+
+/**
+ * Convert one old self-registered "pending" account into a User account.
+ * Existing admin, staff and user rows are untouched.
+ */
+function promote_pending_user(int $id): bool
+{
+    if ($id <= 0) {
+        return false;
+    }
+
     $statement = db()->prepare(
         "UPDATE users SET role = :role WHERE id = :id AND role = 'pending'"
     );
-    $statement->execute(['role' => ROLE_STAFF, 'id' => $id]);
+    $statement->execute(['role' => ROLE_USER, 'id' => $id]);
 
     return $statement->rowCount() > 0;
 }
 
 /**
- * Remove a pending account. Approved staff accounts are never deleted here.
+ * Convert every remaining pending registration to User. This is idempotent and
+ * only affects rows whose role is still exactly 'pending'.
  */
-function reject_user(int $id): bool
+function migrate_pending_users(): int
 {
-    $statement = db()->prepare(
-        "DELETE FROM users WHERE id = :id AND role = 'pending'"
-    );
-    $statement->execute(['id' => $id]);
+    try {
+        $statement = db()->prepare(
+            "UPDATE users SET role = :role WHERE role = 'pending'"
+        );
+        $statement->execute(['role' => ROLE_USER]);
 
-    return $statement->rowCount() > 0;
+        return $statement->rowCount();
+    } catch (PDOException $exception) {
+        error_log('[MediTrack] Could not convert pending accounts: ' . $exception->getMessage());
+        return 0;
+    }
 }

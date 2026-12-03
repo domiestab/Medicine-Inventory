@@ -1937,7 +1937,8 @@ button {
     }
 
     .site-nav__link {
-        flex: 1;
+        flex: 1 1 0;
+        min-width: 0;
         justify-content: center;
     }
 
@@ -2053,6 +2054,7 @@ button {
         padding: 11px 0;
         border-bottom: 1px dashed #e6eff2;
         text-align: left;
+        overflow-wrap: anywhere;
     }
 
     .data-table td::before {
@@ -2089,6 +2091,7 @@ button {
     }
 
     .row-actions {
+        flex-wrap: wrap;
         justify-content: flex-start;
     }
 
@@ -2168,6 +2171,22 @@ button {
 }
 
 @media (max-width: 560px) {
+    .site-nav {
+        gap: 4px;
+    }
+
+    .site-nav__link {
+        gap: 4px;
+        padding: 8px 5px;
+        font-size: 0.8rem;
+    }
+
+    .site-nav__link .icon {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+    }
+
     .stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
