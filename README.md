@@ -153,7 +153,7 @@ DB_NAME=medicine_inventory
 DB_USER=root
 DB_PASSWORD=
 
-ADMIN_USERNAME=admin
+ADMIN_USERNAME=doms212
 ADMIN_PASSWORD_HASH=''
 ```
 
@@ -259,7 +259,7 @@ In the Render web service, add:
 APP_ENV=production
 APP_TIMEZONE=Asia/Manila
 DATABASE_URL=<the Internal Database URL from step 1>
-ADMIN_USERNAME=admin
+ADMIN_USERNAME=doms212
 ADMIN_PASSWORD_HASH=<the hash printed by tools/hash-password.php>
 ```
 
@@ -319,7 +319,7 @@ docker build -t meditrack .
 docker run --rm -p 10000:10000 `
   -e APP_ENV=production `
   -e DATABASE_URL="postgresql://user:password@host:5432/database" `
-  -e ADMIN_USERNAME=admin `
+  -e ADMIN_USERNAME=doms212 `
   -e ADMIN_PASSWORD_HASH='$2y$10$...' `
   meditrack
 ```
