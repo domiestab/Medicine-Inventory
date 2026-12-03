@@ -25,11 +25,15 @@
             });
         });
 
-        // Show / hide password on the login form.
-        const passwordInput = document.querySelector("[data-password-input]");
-        const passwordToggle = document.querySelector("[data-password-toggle]");
+        // Show / hide each password field, for example on login and register.
+        document.querySelectorAll("[data-password-toggle]").forEach(function (passwordToggle) {
+            const targetId = passwordToggle.getAttribute("aria-controls");
+            const passwordInput = targetId ? document.getElementById(targetId) : null;
 
-        if (passwordInput && passwordToggle) {
+            if (!passwordInput) {
+                return;
+            }
+
             passwordToggle.addEventListener("click", function () {
                 const isHidden = passwordInput.type === "password";
                 passwordInput.type = isHidden ? "text" : "password";
@@ -47,7 +51,7 @@
                     passwordInput.setSelectionRange(length, length);
                 }
             });
-        }
+        });
 
         // Live character count for the description field.
         const description = document.querySelector("[data-description-input]");

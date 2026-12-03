@@ -8,6 +8,7 @@
 /** @var int $totalPages */
 
 $isFiltered = $filters['q'] !== '' || $filters['category'] !== '';
+$canManage = can_manage_inventory();
 $firstRow = $total === 0 ? 0 : (($page - 1) * $perPage) + 1;
 $lastRow = min($page * $perPage, $total);
 
@@ -25,9 +26,11 @@ $sortOptions = [
         <h1>Medicines</h1>
         <p>Monitor stock, spot expiring medicines and keep records accurate.</p>
     </div>
-    <a class="btn btn--primary" href="<?= e(url('medicine-create.php')) ?>">
-        <?= icon('plus') ?><span>Add medicine</span>
-    </a>
+    <?php if ($canManage): ?>
+        <a class="btn btn--primary" href="<?= e(url('medicine-create.php')) ?>">
+            <?= icon('plus') ?><span>Add medicine</span>
+        </a>
+    <?php endif; ?>
 </div>
 
 <section class="stats" aria-label="Inventory summary">
@@ -135,9 +138,11 @@ $sortOptions = [
                 <a class="btn btn--secondary" href="<?= e(url('index.php')) ?>"><?= icon('x') ?> Clear filters</a>
             <?php else: ?>
                 <p>Start the inventory by adding the first medicine. Stock and expiry information will appear here.</p>
-                <a class="btn btn--primary" href="<?= e(url('medicine-create.php')) ?>">
-                    <?= icon('plus') ?> Add your first medicine
-                </a>
+                <?php if ($canManage): ?>
+                    <a class="btn btn--primary" href="<?= e(url('medicine-create.php')) ?>">
+                        <?= icon('plus') ?> Add your first medicine
+                    </a>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     <?php else: ?>
@@ -209,16 +214,18 @@ $sortOptions = [
                                     <a class="action-link" href="<?= e($viewUrl) ?>">
                                         <?= icon('eye') ?><span>View</span>
                                     </a>
-                                    <a class="action-link" href="<?= e($editUrl) ?>">
-                                        <?= icon('edit') ?><span>Edit</span>
-                                    </a>
-                                    <form class="inline-form" method="post" action="<?= e(url('medicine-delete.php')) ?>">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="id" value="<?= e((string) (int) $medicine['id']) ?>">
-                                        <button class="action-link action-link--danger" type="submit">
-                                            <?= icon('trash') ?><span>Delete</span>
-                                        </button>
-                                    </form>
+                                    <?php if ($canManage): ?>
+                                        <a class="action-link" href="<?= e($editUrl) ?>">
+                                            <?= icon('edit') ?><span>Edit</span>
+                                        </a>
+                                        <form class="inline-form" method="post" action="<?= e(url('medicine-delete.php')) ?>">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="id" value="<?= e((string) (int) $medicine['id']) ?>">
+                                            <button class="action-link action-link--danger" type="submit">
+                                                <?= icon('trash') ?><span>Delete</span>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>

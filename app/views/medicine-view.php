@@ -4,6 +4,7 @@ $stock = stock_info($medicine['quantity']);
 $expiry = expiry_info((string) $medicine['expiration_date']);
 $expiryDays = $expiry['days'];
 $editUrl = url('medicine-edit.php?id=' . (int) $medicine['id']);
+$canManage = can_manage_inventory();
 ?>
 <a class="back-link" href="<?= e(url('index.php')) ?>"><?= icon('arrow-left') ?> Back to inventory</a>
 
@@ -19,18 +20,20 @@ $editUrl = url('medicine-edit.php?id=' . (int) $medicine['id']);
         </div>
     </div>
 
-    <div class="page-head__actions">
-        <a class="btn btn--secondary" href="<?= e($editUrl) ?>">
-            <?= icon('edit') ?><span>Edit</span>
-        </a>
-        <form class="inline-form" method="post" action="<?= e(url('medicine-delete.php')) ?>">
-            <?= csrf_field() ?>
-            <input type="hidden" name="id" value="<?= e((string) (int) $medicine['id']) ?>">
-            <button class="btn btn--danger-ghost" type="submit">
-                <?= icon('trash') ?><span>Delete</span>
-            </button>
-        </form>
-    </div>
+    <?php if ($canManage): ?>
+        <div class="page-head__actions">
+            <a class="btn btn--secondary" href="<?= e($editUrl) ?>">
+                <?= icon('edit') ?><span>Edit</span>
+            </a>
+            <form class="inline-form" method="post" action="<?= e(url('medicine-delete.php')) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="id" value="<?= e((string) (int) $medicine['id']) ?>">
+                <button class="btn btn--danger-ghost" type="submit">
+                    <?= icon('trash') ?><span>Delete</span>
+                </button>
+            </form>
+        </div>
+    <?php endif; ?>
 </div>
 
 <section class="detail-card" aria-labelledby="details-heading">

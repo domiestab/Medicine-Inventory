@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/app/bootstrap.php';
 
-require_login();
+require_editor();
 
 $idParam = get_string('id');
 if ($idParam === '') {

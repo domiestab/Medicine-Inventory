@@ -533,6 +533,14 @@ button {
     white-space: nowrap;
 }
 
+.user-chip .user-chip__role {
+    padding-left: 7px;
+    border-left: 1px solid var(--border);
+    color: var(--ink-faint);
+    font-size: 0.76rem;
+    font-weight: 400;
+}
+
 .logout-form {
     margin: 0;
 }
@@ -1717,6 +1725,42 @@ button {
 
 .auth-form .btn {
     margin-top: 4px;
+}
+
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0 14px;
+    color: var(--ink-faint);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px dashed var(--border);
+}
+
+.auth-guest-hint {
+    margin-top: 10px;
+    color: var(--ink-faint);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.auth-card__switch {
+    margin-top: 20px;
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.auth-card__switch a {
+    font-weight: 700;
 }
 
 .auth-card__note {

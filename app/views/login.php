@@ -96,6 +96,23 @@ $loggedOut = $loggedOut ?? false;
         </button>
     </form>
 
+    <div class="auth-divider"><span>or</span></div>
+
+    <form method="post" action="<?= e(url('login.php')) ?>">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="guest">
+        <button class="btn btn--secondary btn--block" type="submit">
+            <?= icon('eye') ?>
+            <span>Continue as guest</span>
+        </button>
+    </form>
+    <p class="auth-guest-hint">Guest access is read-only. Sign in as staff to make changes.</p>
+
+    <p class="auth-card__switch">
+        New here?
+        <a href="<?= e(url('register.php')) ?>">Create an account</a>
+    </p>
+
     <p class="auth-card__note">
         <?= icon('shield') ?>
         <span>Access is limited to authorized clinic staff. Sign out when you leave a shared device.</span>

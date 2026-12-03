@@ -14,6 +14,12 @@ $loggedOut = get_string('logged_out') === '1';
 if (is_post()) {
     csrf_verify();
 
+    if (post_string('action') === 'guest') {
+        login_as_guest();
+        flash('info', 'You are browsing as a guest. Inventory changes are disabled.');
+        redirect('index.php');
+    }
+
     $username = post_string('username');
     $password = $_POST['password'] ?? '';
     $password = is_string($password) ? $password : '';

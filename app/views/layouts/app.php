@@ -3,7 +3,9 @@
 /** @var string $activeNav */
 /** @var string $content */
 /** @var array<int, array{type: string, message: string}> $flashes */
-$admin = current_admin();
+$user = current_user();
+$role = current_role();
+$canManage = can_manage_inventory();
 ?>
 <!doctype html>
 <html lang="en">
@@ -41,17 +43,27 @@ $admin = current_admin();
                    <?= $activeNav === 'inventory' ? 'aria-current="page"' : '' ?>>
                     <?= icon('box') ?><span>Inventory</span>
                 </a>
-                <a class="site-nav__link<?= $activeNav === 'add' ? ' is-active' : '' ?>"
-                   href="<?= e(url('medicine-create.php')) ?>"
-                   <?= $activeNav === 'add' ? 'aria-current="page"' : '' ?>>
-                    <?= icon('plus') ?><span>Add medicine</span>
-                </a>
+                <?php if ($canManage): ?>
+                    <a class="site-nav__link<?= $activeNav === 'add' ? ' is-active' : '' ?>"
+                       href="<?= e(url('medicine-create.php')) ?>"
+                       <?= $activeNav === 'add' ? 'aria-current="page"' : '' ?>>
+                        <?= icon('plus') ?><span>Add medicine</span>
+                    </a>
+                <?php endif; ?>
+                <?php if (is_admin()): ?>
+                    <a class="site-nav__link<?= $activeNav === 'accounts' ? ' is-active' : '' ?>"
+                       href="<?= e(url('users.php')) ?>"
+                       <?= $activeNav === 'accounts' ? 'aria-current="page"' : '' ?>>
+                        <?= icon('shield') ?><span>Accounts</span>
+                    </a>
+                <?php endif; ?>
             </nav>
 
             <div class="header-actions">
-                <span class="user-chip">
+                <span class="user-chip" title="Signed in as <?= e(role_label($role)) ?>">
                     <?= icon('user') ?>
-                    <span><?= e($admin ?? 'Admin') ?></span>
+                    <span><?= e($user ?? 'Visitor') ?></span>
+                    <span class="user-chip__role"><?= e(role_label($role)) ?></span>
                 </span>
                 <form class="logout-form" method="post" action="<?= e(url('logout.php')) ?>">
                     <?= csrf_field() ?>

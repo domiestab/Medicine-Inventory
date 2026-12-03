@@ -15,6 +15,9 @@ The application runs on MySQL (XAMPP) locally and PostgreSQL (Render) in product
 - Success, error and info flash messages.
 - Empty state for an empty inventory and for filters with no matches.
 - Admin login with hashed password verification and login attempt throttling.
+- Staff sign-up with bcrypt password hashes in the `users` table.
+- Administrator approval of new staff accounts before they can sign in.
+- Read-only guest access that can browse the inventory but cannot change it.
 - Responsive, accessible healthcare-style interface.
 
 Medicine fields: name, generic name, category, dosage, quantity, price in Philippine pesos, expiration date and description.
@@ -39,6 +42,7 @@ Medicine-Inventory/
 │   ├── database.php             PDO factory for MySQL and PostgreSQL
 │   ├── helpers.php              Escaping, URLs, icons, formatting, rendering
 │   ├── medicine.php             Validation and medicine queries
+│   ├── user.php                 Staff accounts, registration and password hashes
 │   └── views/
 │       ├── layouts/             App and login layouts
 │       ├── partials/alerts.php  Flash message markup
@@ -46,7 +50,9 @@ Medicine-Inventory/
 │       ├── login.php
 │       ├── medicine-delete.php  Delete confirmation
 │       ├── medicine-form.php    Shared create/edit form
-│       └── medicine-view.php
+│       ├── medicine-view.php
+│       ├── register.php
+│       └── users.php            Pending staff account approval
 ├── public/                      Apache document root
 │   ├── .htaccess
 │   ├── assets/css/style.css
@@ -58,7 +64,9 @@ Medicine-Inventory/
 │   ├── medicine-create.php
 │   ├── medicine-delete.php
 │   ├── medicine-edit.php
-│   └── medicine-view.php
+│   ├── medicine-view.php
+│   ├── register.php
+│   └── users.php                Admin approval of staff accounts
 ├── database/
 │   ├── mysql.sql                MySQL/MariaDB schema
 │   ├── postgresql.sql           PostgreSQL schema

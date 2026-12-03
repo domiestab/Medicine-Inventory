@@ -29,6 +29,7 @@ date_default_timezone_set(env('APP_TIMEZONE', 'Asia/Manila') ?? 'Asia/Manila');
 require_once BASE_PATH . '/app/helpers.php';
 require_once BASE_PATH . '/app/database.php';
 require_once BASE_PATH . '/app/csrf.php';
+require_once BASE_PATH . '/app/user.php';
 require_once BASE_PATH . '/app/auth.php';
 require_once BASE_PATH . '/app/medicine.php';
 
