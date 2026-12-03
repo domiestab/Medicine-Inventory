@@ -275,15 +275,11 @@ Paste the hash exactly as printed, including the leading `$2y$`. There are no su
 
 Do not add the database password or admin password to the repository.
 
-### 4. Initialize the PostgreSQL schema
+### 4. Database schema
 
-After the first successful deploy, open the Render web service's **Shell** and run:
+The container runs `tools/db-init.php` before Apache starts. The script reads `DATABASE_URL`, connects to PostgreSQL and creates any missing `medicines` and `users` tables and indexes with `IF NOT EXISTS`. It retries briefly while Render starts the database and never drops or overwrites existing rows.
 
-```powershell
-php tools/db-init.php
-```
-
-This reads `DATABASE_URL`, connects to PostgreSQL and creates the `medicines` table and indexes. Add `--seed` if you want the demo rows:
+To add demo rows on a first deploy, run the seed command once from the Render **Shell**:
 
 ```powershell
 php tools/db-init.php --seed
