@@ -582,6 +582,76 @@ $response = request('GET', '/index.php?q=' . urlencode($editName));
 check('Search finds the edited medicine', $response['status'] === 200 && str_contains($response['body'], $editName));
 
 // ---------------------------------------------------------------------------
+// Stock in/out log
+// ---------------------------------------------------------------------------
+$response = request('GET', '/medicine-view.php?id=' . $medicineId);
+check('Detail page shows the stock movement form', $response['status'] === 200
+    && str_contains($response['body'], 'Stock in / stock out')
+    && str_contains($response['body'], 'stock-movement.php'));
+$stockToken = csrf($response['body']);
+
+$response = request('POST', '/stock-movement.php', [
+    'csrf_token' => $stockToken,
+    'id' => (string) $medicineId,
+    'movement_type' => 'in',
+    'quantity' => '8',
+    'note' => 'Smoke restock',
+]);
+check('Stock in redirects', $response['status'] === 302, (string) $response['status']);
+$afterIn = db_row($editName);
+check('Stock in updates the quantity', $afterIn !== null && (int) $afterIn['quantity'] === 50);
+
+$movementStatement = db()->prepare('SELECT * FROM stock_movements WHERE medicine_id = :id');
+$movementStatement->execute(['id' => $medicineId]);
+$movements = $movementStatement->fetchAll();
+check('Stock in writes one movement', count($movements) === 1);
+check('Movement stores type, units, reason and user', (int) ($movements[0]['quantity'] ?? 0) === 8
+    && ($movements[0]['movement_type'] ?? '') === 'in'
+    && ($movements[0]['note'] ?? '') === 'Smoke restock'
+    && ($movements[0]['created_by'] ?? '') === $username);
+
+$response = request('GET', '/medicine-view.php?id=' . $medicineId);
+check('Movement history and flash are shown', str_contains($response['body'], 'Smoke restock')
+    && str_contains($response['body'], '+8')
+    && str_contains($response['body'], '8 units added'));
+$stockToken = csrf($response['body']);
+
+$response = request('POST', '/stock-movement.php', [
+    'csrf_token' => $stockToken,
+    'id' => (string) $medicineId,
+    'movement_type' => 'out',
+    'quantity' => '5',
+    'note' => 'Smoke dispensed',
+]);
+check('Stock out redirects', $response['status'] === 302, (string) $response['status']);
+$afterOut = db_row($editName);
+check('Stock out updates the quantity', $afterOut !== null && (int) $afterOut['quantity'] === 45);
+
+$response = request('POST', '/stock-movement.php', [
+    'csrf_token' => $stockToken,
+    'id' => (string) $medicineId,
+    'movement_type' => 'out',
+    'quantity' => '999',
+    'note' => 'Too many',
+]);
+check('Stock out beyond the total redirects with an error', $response['status'] === 302, (string) $response['status']);
+$afterOverdraw = db_row($editName);
+check('Stock out beyond the total is rejected', $afterOverdraw !== null && (int) $afterOverdraw['quantity'] === 45);
+
+$movementStatement->execute(['id' => $medicineId]);
+check('Rejected stock out writes no movement', count($movementStatement->fetchAll()) === 2);
+
+$response = request('POST', '/stock-movement.php', [
+    'csrf_token' => $stockToken,
+    'id' => (string) $medicineId,
+    'movement_type' => 'in',
+    'quantity' => '0',
+]);
+check('Non-positive stock quantity is rejected', $response['status'] === 302);
+$afterInvalid = db_row($editName);
+check('Non-positive stock quantity changes nothing', $afterInvalid !== null && (int) $afterInvalid['quantity'] === 45);
+
+// ---------------------------------------------------------------------------
 // Delete: POST only, confirmation, CSRF
 // ---------------------------------------------------------------------------
 $response = request('GET', '/medicine-delete.php?id=' . $medicineId);
@@ -823,6 +893,16 @@ $response = request('POST', '/medicine-delete.php', [
 check('User direct delete request is forbidden', $response['status'] === 403, (string) $response['status']);
 check('User direct delete request keeps the row', db_row($roleMedicine) !== null);
 
+$response = request('POST', '/stock-movement.php', [
+    'csrf_token' => $userToken,
+    'id' => (string) $roleMedicineId,
+    'movement_type' => 'in',
+    'quantity' => '1',
+]);
+check('User direct stock movement is forbidden', $response['status'] === 403, (string) $response['status']);
+$roleAfterUserAttempt = db_row($roleMedicine);
+check('User direct stock movement changes nothing', $roleAfterUserAttempt !== null && (int) $roleAfterUserAttempt['quantity'] === 5);
+
 check('User signs out', sign_out()['status'] === 302);
 
 // Guest is read-only even with a valid CSRF token.
@@ -857,6 +937,13 @@ $response = request('POST', '/medicine-delete.php', [
 ]);
 check('Guest direct delete request is forbidden', $response['status'] === 403);
 check('Guest direct delete request keeps the row', db_row($roleMedicine) !== null);
+$response = request('POST', '/stock-movement.php', [
+    'csrf_token' => $guestToken,
+    'id' => (string) $roleMedicineId,
+    'movement_type' => 'in',
+    'quantity' => '1',
+]);
+check('Guest direct stock movement is forbidden', $response['status'] === 403);
 check('Guest direct accounts page is forbidden', request('GET', '/users.php')['status'] === 403);
 check('Guest signs out', sign_out()['status'] === 302);
 

@@ -46,6 +46,16 @@ Users and Guests may view medicine details and use search, category filters, sor
 
 The medicines inserted by `--seed` are **demo records**. Their prices are placeholders for demonstration only, not real clinic pricing.
 
+## Stock in/out log
+
+Staff and Admin can record stock movements from the **Stock in / stock out** section on a medicine's detail page. Every movement stores the type, units, an optional reason, the signed-in username and a timestamp.
+
+- Recording a movement and updating the medicine quantity happen in one database transaction, so the total and the history always match.
+- Stock out is blocked when the requested units exceed the quantity in stock. Negative stock is never allowed.
+- The detail page lists the newest 50 movements with the total units added and removed.
+- Users and Guests see the history but cannot record movements; the endpoint enforces this with `require_editor()`.
+- Running `tools/db-init.php` creates the `stock_movements` table on an existing database. No medicine rows are changed.
+
 ## Account creation and recovery
 
 ### Administrator
@@ -255,6 +265,7 @@ The test covers:
 - sidebar navigation, active states, quick actions, category chart and topbar breadcrumb;
 - validation, pagination, search, category filters, low-stock and expiry filters, sorting and table/card views;
 - medicine photo upload, replacement, removal, file cleanup and invalid-file rejection;
+- stock in/out movements, history, quantity updates and overdraw rejection;
 - XSS escaping and SQL injection attempts;
 - PHP warnings/errors in responses.
 

@@ -19,6 +19,20 @@ CREATE INDEX IF NOT EXISTS idx_medicines_name ON medicines (name);
 CREATE INDEX IF NOT EXISTS idx_medicines_category ON medicines (category);
 CREATE INDEX IF NOT EXISTS idx_medicines_expiration_date ON medicines (expiration_date);
 
+-- Stock in/out history. Each row records one adjustment; medicines.quantity
+-- always holds the current total. Rows are removed with their medicine.
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id SERIAL PRIMARY KEY,
+    medicine_id INTEGER NOT NULL REFERENCES medicines (id) ON DELETE CASCADE,
+    movement_type VARCHAR(10) NOT NULL CHECK (movement_type IN ('in', 'out')),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    note VARCHAR(255),
+    created_by VARCHAR(30) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_stock_movements_medicine ON stock_movements (medicine_id);
+
 -- Staff and user accounts. Self-registration creates a 'user' account;
 -- only the administrator can create 'staff' accounts. The single administrator
 -- stays in the environment, not in this table.

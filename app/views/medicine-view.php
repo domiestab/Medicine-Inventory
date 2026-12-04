@@ -1,10 +1,14 @@
 <?php
 /** @var array<string, mixed> $medicine */
+/** @var array<int, array<string, mixed>> $movements */
+/** @var array{in: int, out: int} $movementTotals */
 $stock = stock_info($medicine['quantity']);
 $expiry = expiry_info((string) $medicine['expiration_date']);
 $expiryDays = $expiry['days'];
 $editUrl = url('medicine-edit.php?id=' . (int) $medicine['id']);
 $canManage = can_manage_inventory();
+$movements = $movements ?? [];
+$movementTotals = $movementTotals ?? ['in' => 0, 'out' => 0];
 ?>
 <a class="back-link" href="<?= e(url('index.php')) ?>"><?= icon('arrow-left') ?> Back to inventory</a>
 
@@ -105,4 +109,88 @@ $canManage = can_manage_inventory();
             <dd>#<?= e((string) (int) $medicine['id']) ?></dd>
         </div>
     </dl>
+</section>
+
+<section class="panel stock-log" id="stock-log" aria-labelledby="stock-log-heading">
+    <header class="panel__head">
+        <div>
+            <p class="eyebrow">Stock movements</p>
+            <h2 id="stock-log-heading">Stock in / stock out</h2>
+            <p>Every restock and dispensing is recorded with who made the change.</p>
+        </div>
+        <span class="panel__badge">
+            <?= e((string) $movementTotals['in']) ?> in · <?= e((string) $movementTotals['out']) ?> out
+        </span>
+    </header>
+
+    <?php if ($canManage): ?>
+        <form class="stock-form" method="post" action="<?= e(url('stock-movement.php')) ?>" data-guard-submit>
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" value="<?= e((string) (int) $medicine['id']) ?>">
+
+            <div class="form-field">
+                <label for="movement_type">Movement</label>
+                <select id="movement_type" name="movement_type" required>
+                    <option value="in">Stock in (restock)</option>
+                    <option value="out">Stock out (dispensed)</option>
+                </select>
+            </div>
+
+            <div class="form-field">
+                <label for="quantity">Units</label>
+                <input type="number" id="quantity" name="quantity" min="1" max="1000000" step="1" required>
+            </div>
+
+            <div class="form-field stock-form__note">
+                <label for="note">Reason <span class="label-optional">(optional)</span></label>
+                <input type="text" id="note" name="note" maxlength="255" placeholder="e.g. Monthly restock, dispensed to patient">
+            </div>
+
+            <button class="btn btn--primary" type="submit">
+                <?= icon('refresh') ?><span>Record movement</span>
+            </button>
+        </form>
+    <?php endif; ?>
+
+    <?php if ($movements === []): ?>
+        <div class="panel__empty">
+            <span aria-hidden="true"><?= icon('clipboard') ?></span>
+            <p>No stock movements yet. <?= $canManage ? 'Record a restock or a dispensed amount above.' : 'Stock changes will appear here.' ?></p>
+        </div>
+    <?php else: ?>
+        <div class="table-wrap">
+            <table class="data-table stock-table">
+                <caption class="sr-only">Stock movement history for <?= e($medicine['name']) ?></caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Movement</th>
+                        <th scope="col">Units</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Recorded by</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($movements as $movement): ?>
+                        <?php $info = stock_movement_info((string) ($movement['movement_type'] ?? '')); ?>
+                        <?php $units = (int) ($movement['quantity'] ?? 0); ?>
+                        <?php $note = trim((string) ($movement['note'] ?? '')); ?>
+                        <tr>
+                            <td data-label="Date"><?= e(format_datetime((string) ($movement['created_at'] ?? ''))) ?></td>
+                            <td data-label="Movement">
+                                <span class="badge badge--<?= e($info['tone']) ?>"><?= e($info['label']) ?></span>
+                            </td>
+                            <td data-label="Units" class="movement-units movement-units--<?= e((string) ($movement['movement_type'] ?? '')) ?>">
+                                <?= e(($movement['movement_type'] ?? '') === 'out' ? '−' : '+') ?><?= e((string) $units) ?>
+                            </td>
+                            <td data-label="Reason">
+                                <?= $note !== '' ? e($note) : '<span class="detail__empty">No reason given</span>' ?>
+                            </td>
+                            <td data-label="Recorded by"><?= e((string) ($movement['created_by'] ?? 'Unknown')) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 </section>

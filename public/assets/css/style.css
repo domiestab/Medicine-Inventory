@@ -4324,6 +4324,65 @@ button {
     }
 }
 
+/* --------------------------------------------------------------------------
+   Stock movement log
+   -------------------------------------------------------------------------- */
+
+.stock-log {
+    max-width: 1060px;
+    margin-top: 18px;
+}
+
+.stock-form {
+    display: grid;
+    grid-template-columns: 190px 130px minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface-soft);
+}
+
+.stock-form .form-field input,
+.stock-form .form-field select {
+    min-height: 44px;
+}
+
+.stock-form .btn {
+    min-height: 44px;
+}
+
+.stock-table td:first-child {
+    white-space: nowrap;
+}
+
+.movement-units {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.movement-units--in {
+    color: var(--success);
+}
+
+.movement-units--out {
+    color: var(--danger-dark);
+}
+
+@media (max-width: 860px) {
+    .stock-form {
+        grid-template-columns: 1fr;
+    }
+
+    .stock-form .btn {
+        justify-content: center;
+        width: 100%;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .sidebar,
     .stat-card,

@@ -22,6 +22,24 @@ CREATE TABLE IF NOT EXISTS medicines (
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
 
+-- Stock in/out history. Each row records one adjustment; medicines.quantity
+-- always holds the current total. Rows are removed with their medicine.
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    medicine_id INT UNSIGNED NOT NULL,
+    movement_type VARCHAR(10) NOT NULL,
+    quantity INT UNSIGNED NOT NULL,
+    note VARCHAR(255) NULL,
+    created_by VARCHAR(30) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_stock_movements_medicine (medicine_id),
+    CONSTRAINT fk_stock_movements_medicine FOREIGN KEY (medicine_id)
+        REFERENCES medicines (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
+
 -- Staff and user accounts. Self-registration creates a 'user' account;
 -- only the administrator can create 'staff' accounts. The single administrator
 -- stays in the environment, not in this table.

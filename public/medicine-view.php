@@ -26,4 +26,6 @@ render_page('medicine-view', [
         ['label' => (string) $medicine['name']],
     ],
     'medicine' => $medicine,
+    'movements' => stock_movements_for_medicine($id),
+    'movementTotals' => stock_movement_totals($id),
 ]);

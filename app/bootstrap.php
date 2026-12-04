@@ -32,6 +32,7 @@ require_once BASE_PATH . '/app/csrf.php';
 require_once BASE_PATH . '/app/user.php';
 require_once BASE_PATH . '/app/auth.php';
 require_once BASE_PATH . '/app/medicine.php';
+require_once BASE_PATH . '/app/stock.php';
 
 if (PHP_SAPI !== 'cli') {
     if (!headers_sent()) {
