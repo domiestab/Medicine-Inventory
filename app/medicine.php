@@ -21,6 +21,7 @@ function empty_medicine(): array
         'price' => '',
         'expiration_date' => '',
         'description' => '',
+        'image' => '',
     ];
 }
 
@@ -28,6 +29,180 @@ function input_text(array $input, string $key): string
 {
     $value = $input[$key] ?? '';
     return is_string($value) ? trim($value) : '';
+}
+
+const MEDICINE_IMAGE_MAX_BYTES = 2097152;
+
+/**
+ * @return array<string, string> MIME type to file extension.
+ */
+function medicine_image_types(): array
+{
+    return [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+}
+
+function medicine_upload_directory(): string
+{
+    return BASE_PATH . '/public/uploads/medicines';
+}
+
+/**
+ * Accept only filenames created by this application.
+ */
+function medicine_image_filename(mixed $value): ?string
+{
+    if (!is_string($value)) {
+        return null;
+    }
+
+    $value = basename(trim($value));
+    return preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp)$/', $value) === 1 ? $value : null;
+}
+
+/**
+ * @param array<string, mixed> $medicine
+ */
+function medicine_image_url(array $medicine): string
+{
+    $filename = medicine_image_filename($medicine['image'] ?? null);
+    return $filename === null ? '' : url('uploads/medicines/' . rawurlencode($filename));
+}
+
+/**
+ * Markup shared by list, card and detail views.
+ *
+ * @param array<string, mixed> $medicine
+ */
+function medicine_image_markup(array $medicine, string $class = '', string $loading = 'lazy'): string
+{
+    $name = trim((string) ($medicine['name'] ?? ''));
+    $name = $name !== '' ? $name : 'this medicine';
+    $classes = 'medicine-thumb' . ($class !== '' ? ' ' . $class : '');
+    $placeholder = '<span class="medicine-thumb__placeholder" aria-hidden="true">' . icon('pill') . '</span>';
+    $imageUrl = medicine_image_url($medicine);
+
+    if ($imageUrl === '') {
+        return '<span class="' . e($classes) . ' is-missing" role="img" aria-label="'
+            . e('No image available for ' . $name) . '">' . $placeholder . '</span>';
+    }
+
+    $fallback = 'No image available for ' . $name;
+
+    return '<span class="' . e($classes) . '" data-image-thumb data-fallback-label="' . e($fallback) . '">'
+        . '<img src="' . e($imageUrl) . '" alt="' . e('Photo of ' . $name) . '" '
+        . 'loading="' . e($loading) . '" decoding="async" data-medicine-image>'
+        . $placeholder
+        . '</span>';
+}
+
+/**
+ * Validate and store an uploaded medicine photo.
+ *
+ * @param array<string, mixed> $file A single entry from $_FILES.
+ * @return string|null Generated filename, or null when no file was uploaded.
+ */
+function store_medicine_image(array $file, ?string &$error = null): ?string
+{
+    $error = null;
+
+    if ($file === [] || !isset($file['error'])) {
+        return null;
+    }
+
+    $errorCode = (int) $file['error'];
+    if ($errorCode === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+
+    if ($errorCode !== UPLOAD_ERR_OK) {
+        $error = match ($errorCode) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'The image is larger than the 2 MB limit.',
+            UPLOAD_ERR_PARTIAL => 'The image was only partially uploaded. Please try again.',
+            UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE, UPLOAD_ERR_EXTENSION => 'The image could not be saved. Please try again.',
+            default => 'The image could not be uploaded. Please try again.',
+        };
+        return null;
+    }
+
+    $tmpPath = isset($file['tmp_name']) && is_string($file['tmp_name']) ? $file['tmp_name'] : '';
+    if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+        $error = 'The image could not be uploaded. Please choose the file again.';
+        return null;
+    }
+
+    $size = (int) ($file['size'] ?? 0);
+    $actualSize = @filesize($tmpPath);
+    if ($actualSize !== false) {
+        $size = max($size, (int) $actualSize);
+    }
+
+    if ($size <= 0) {
+        $error = 'The selected image is empty.';
+        return null;
+    }
+
+    if ($size > MEDICINE_IMAGE_MAX_BYTES) {
+        $error = 'The image is larger than the 2 MB limit.';
+        return null;
+    }
+
+    $mime = '';
+    if (class_exists('finfo')) {
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $detected = $finfo->file($tmpPath);
+        $mime = is_string($detected) ? strtolower($detected) : '';
+    }
+
+    $types = medicine_image_types();
+    if ($mime === '' || !isset($types[$mime])) {
+        $imageInfo = @getimagesize($tmpPath);
+        $mime = is_array($imageInfo) ? strtolower((string) ($imageInfo['mime'] ?? '')) : '';
+    }
+
+    if (!isset($types[$mime])) {
+        $error = 'Choose a JPG, PNG or WebP image.';
+        return null;
+    }
+
+    if (@getimagesize($tmpPath) === false) {
+        $error = 'The selected file is not a valid image.';
+        return null;
+    }
+
+    $directory = medicine_upload_directory();
+    if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+        $error = 'The image folder is not writable. Contact the administrator.';
+        return null;
+    }
+
+    $filename = bin2hex(random_bytes(16)) . '.' . $types[$mime];
+    $destination = $directory . DIRECTORY_SEPARATOR . $filename;
+
+    if (!move_uploaded_file($tmpPath, $destination)) {
+        $error = 'The image could not be saved. Please try again.';
+        return null;
+    }
+
+    @chmod($destination, 0644);
+
+    return $filename;
+}
+
+function delete_medicine_image_file(mixed $value): void
+{
+    $filename = medicine_image_filename($value);
+    if ($filename === null) {
+        return;
+    }
+
+    $path = medicine_upload_directory() . DIRECTORY_SEPARATOR . $filename;
+    if (is_file($path)) {
+        @unlink($path);
+    }
 }
 
 /**
@@ -143,9 +318,9 @@ function create_medicine(array $data): void
 {
     $statement = db()->prepare(
         'INSERT INTO medicines
-            (name, generic_name, category, dosage, quantity, price, expiration_date, description)
+            (name, generic_name, category, dosage, quantity, price, expiration_date, description, image)
          VALUES
-            (:name, :generic_name, :category, :dosage, :quantity, :price, :expiration_date, :description)'
+            (:name, :generic_name, :category, :dosage, :quantity, :price, :expiration_date, :description, :image)'
     );
 
     $statement->execute([
@@ -157,6 +332,7 @@ function create_medicine(array $data): void
         'price' => $data['price'],
         'expiration_date' => $data['expiration_date'],
         'description' => $data['description'],
+        'image' => $data['image'] ?? null,
     ]);
 }
 
@@ -175,6 +351,7 @@ function update_medicine(int $id, array $data): bool
             price = :price,
             expiration_date = :expiration_date,
             description = :description,
+            image = :image,
             updated_at = CURRENT_TIMESTAMP
          WHERE id = :id'
     );
@@ -189,6 +366,7 @@ function update_medicine(int $id, array $data): bool
         'price' => $data['price'],
         'expiration_date' => $data['expiration_date'],
         'description' => $data['description'],
+        'image' => $data['image'] ?? null,
     ]);
 }
 

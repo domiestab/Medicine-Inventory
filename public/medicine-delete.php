@@ -29,5 +29,6 @@ if (!isset($_POST['confirmed'])) {
 }
 
 delete_medicine($id);
+delete_medicine_image_file($medicine['image'] ?? null);
 flash('success', '“' . $medicine['name'] . '” was deleted from the inventory.');
 redirect('index.php');

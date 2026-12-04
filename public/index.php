@@ -13,6 +13,8 @@ if (!in_array($category, MEDICINE_CATEGORIES, true)) {
     $category = '';
 }
 
+$view = get_string('view', 'list') === 'grid' ? 'grid' : 'list';
+
 $sortMap = [
     'name' => 'name',
     'category' => 'category',
@@ -83,6 +85,7 @@ render_page('dashboard', [
         'category' => $category,
         'sort' => $sort,
         'dir' => $dir,
+        'view' => $view,
     ],
     'page' => $page,
     'perPage' => $perPage,

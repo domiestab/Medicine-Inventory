@@ -74,6 +74,31 @@ function run_sql_file(PDO $pdo, string $path, string $label): int
     return count($statements);
 }
 
+/**
+ * Add the optional medicine image column to databases created before photos
+ * were supported. Existing rows and values are left untouched.
+ *
+ * @return bool True when the column was added by this run.
+ */
+function ensure_medicine_image_column(PDO $pdo, string $driver): bool
+{
+    $schemaExpression = $driver === 'pgsql' ? 'current_schema()' : 'DATABASE()';
+    $check = $pdo->prepare(
+        'SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = ' . $schemaExpression . '
+           AND table_name = :table_name
+           AND column_name = :column_name'
+    );
+    $check->execute(['table_name' => 'medicines', 'column_name' => 'image']);
+
+    if ((int) $check->fetchColumn() > 0) {
+        return false;
+    }
+
+    $pdo->exec('ALTER TABLE medicines ADD COLUMN image VARCHAR(255) NULL');
+    return true;
+}
+
 try {
     $driver = db_driver();
     $pdo = db();
@@ -85,6 +110,10 @@ try {
     $count = run_sql_file($pdo, $schemaPath, 'Schema');
 
     fwrite(STDOUT, sprintf("Schema ready (%s): %d statements from %s\n", $driver, $count, $schemaFile));
+
+    if (ensure_medicine_image_column($pdo, $driver)) {
+        fwrite(STDOUT, "Added optional medicines.image column; existing records were kept.\n");
+    }
 
     // One-way, idempotent migration for registrations created before accounts
     // became immediate Users. Only role='pending' rows are touched; admin,

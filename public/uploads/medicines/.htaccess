@@ -1,0 +1,6 @@
+Options -Indexes
+
+# Uploaded photos are served as images only. Never execute uploads as code.
+<FilesMatch "\.(php|phtml|phar|php[0-9]|cgi|pl|py|sh|exe)$">
+    Require all denied
+</FilesMatch>

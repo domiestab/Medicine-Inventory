@@ -23,15 +23,46 @@ if ($medicine === null) {
 }
 
 $errors = [];
+$currentImage = medicine_image_filename($medicine['image'] ?? null);
 
 if (is_post()) {
     csrf_verify();
     [$data, $errors] = validate_medicine($_POST);
+    $removeImage = isset($_POST['remove_image']);
 
     if ($errors === []) {
-        update_medicine($id, $data);
-        flash('success', '“' . $data['name'] . '” was updated.');
-        redirect('medicine-view.php?id=' . $id);
+        $imageError = null;
+        $newImage = store_medicine_image($_FILES['image'] ?? [], $imageError);
+
+        if ($imageError !== null) {
+            $errors['image'] = $imageError;
+        } else {
+            $image = $removeImage ? null : $currentImage;
+            if ($newImage !== null) {
+                $image = $newImage;
+            }
+
+            $data['image'] = $image;
+
+            try {
+                $updated = update_medicine($id, $data);
+            } catch (Throwable $exception) {
+                delete_medicine_image_file($newImage);
+                throw $exception;
+            }
+
+            if (!$updated) {
+                delete_medicine_image_file($newImage);
+                throw new RuntimeException('The medicine could not be updated.');
+            }
+
+            if ($currentImage !== null && $currentImage !== $image) {
+                delete_medicine_image_file($currentImage);
+            }
+
+            flash('success', '“' . $data['name'] . '” was updated.');
+            redirect('medicine-view.php?id=' . $id);
+        }
     }
 
     $medicine = array_merge($medicine, $data);

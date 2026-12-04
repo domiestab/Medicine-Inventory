@@ -1,5 +1,7 @@
 -- Optional demo data for local development (MySQL).
 -- Run once on an empty medicines table.
+-- All names and prices below are placeholders for demonstration only, not real
+-- clinic pricing. Replace them with verified stock before using the app.
 
 INSERT INTO medicines
     (name, generic_name, category, dosage, quantity, price, expiration_date, description)

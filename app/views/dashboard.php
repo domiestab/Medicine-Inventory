@@ -1,7 +1,7 @@
 <?php
 /** @var array<int, array<string, mixed>> $medicines */
 /** @var array{total: int, low_stock: int, expiring: int, expired: int} $summary */
-/** @var array{q: string, category: string, sort: string, dir: string} $filters */
+/** @var array{q: string, category: string, sort: string, dir: string, view: string} $filters */
 /** @var int $page */
 /** @var int $perPage */
 /** @var int $total */
@@ -11,6 +11,7 @@ $isFiltered = $filters['q'] !== '' || $filters['category'] !== '';
 $canManage = can_manage_inventory();
 $firstRow = $total === 0 ? 0 : (($page - 1) * $perPage) + 1;
 $lastRow = min($page * $perPage, $total);
+$view = $filters['view'] === 'grid' ? 'grid' : 'list';
 
 $sortOptions = [
     'name' => 'Medicine name',
@@ -152,14 +153,91 @@ $sortOptions = [
                 of <strong><?= e((string) $total) ?></strong>
                 <?= $total === 1 ? 'medicine' : 'medicines' ?>
             </p>
-            <?php if ($isFiltered): ?>
-                <p class="results-meta__filter">
-                    <?= icon('filter') ?>
-                    Filtered results
-                </p>
-            <?php endif; ?>
+
+            <div class="results-meta__side">
+                <?php if ($isFiltered): ?>
+                    <p class="results-meta__filter">
+                        <?= icon('filter') ?>
+                        Filtered results
+                    </p>
+                <?php endif; ?>
+
+                <div class="view-switch" role="group" aria-label="Inventory layout">
+                    <a class="view-switch__option<?= $view === 'list' ? ' is-active' : '' ?>"
+                       href="<?= e(inventory_url(['view' => 'list', 'page' => null])) ?>"
+                       <?= $view === 'list' ? 'aria-current="true"' : '' ?>>
+                        <?= icon('list') ?><span>List</span>
+                    </a>
+                    <a class="view-switch__option<?= $view === 'grid' ? ' is-active' : '' ?>"
+                       href="<?= e(inventory_url(['view' => 'grid', 'page' => null])) ?>"
+                       <?= $view === 'grid' ? 'aria-current="true"' : '' ?>>
+                        <?= icon('grid') ?><span>Cards</span>
+                    </a>
+                </div>
+            </div>
         </div>
 
+        <?php if ($view === 'grid'): ?>
+            <div class="medicine-grid">
+                <?php foreach ($medicines as $medicine): ?>
+                    <?php
+                    $stock = stock_info($medicine['quantity']);
+                    $expiry = expiry_info((string) $medicine['expiration_date']);
+                    $viewUrl = url('medicine-view.php?id=' . (int) $medicine['id']);
+                    $editUrl = url('medicine-edit.php?id=' . (int) $medicine['id']);
+                    ?>
+                    <article class="medicine-card">
+                        <a class="medicine-card__media" href="<?= e($viewUrl) ?>" tabindex="-1">
+                            <?= medicine_image_markup($medicine, 'medicine-thumb--card') ?>
+                        </a>
+                        <div class="medicine-card__body">
+                            <div class="medicine-card__topline">
+                                <span class="badge badge--neutral"><?= e($medicine['category']) ?></span>
+                                <span class="badge badge--<?= e($stock['tone']) ?>"><?= e($stock['label']) ?></span>
+                            </div>
+                            <h3 class="medicine-card__title">
+                                <a href="<?= e($viewUrl) ?>"><?= e($medicine['name']) ?></a>
+                            </h3>
+                            <p class="medicine-card__generic"><?= e($medicine['generic_name']) ?></p>
+                            <p class="medicine-card__dosage"><?= icon('pill') ?><span><?= e($medicine['dosage']) ?></span></p>
+
+                            <div class="medicine-card__facts">
+                                <div>
+                                    <span class="medicine-card__fact-label">Price</span>
+                                    <strong class="medicine-card__price"><?= e(format_price($medicine['price'])) ?></strong>
+                                </div>
+                                <div>
+                                    <span class="medicine-card__fact-label">In stock</span>
+                                    <strong><?= e((string) (int) $medicine['quantity']) ?></strong>
+                                </div>
+                                <div>
+                                    <span class="medicine-card__fact-label">Expiry</span>
+                                    <span class="badge badge--<?= e($expiry['tone']) ?>"><?= e($expiry['label']) ?></span>
+                                </div>
+                            </div>
+
+                            <div class="medicine-card__actions">
+                                <a class="action-link" href="<?= e($viewUrl) ?>">
+                                    <?= icon('eye') ?><span>View</span>
+                                </a>
+                                <?php if ($canManage): ?>
+                                    <a class="action-link" href="<?= e($editUrl) ?>">
+                                        <?= icon('edit') ?><span>Edit</span>
+                                    </a>
+                                    <form class="inline-form" method="post" action="<?= e(url('medicine-delete.php')) ?>">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="id" value="<?= e((string) (int) $medicine['id']) ?>">
+                                        <button class="action-link action-link--danger" type="submit">
+                                            <?= icon('trash') ?><span>Delete</span>
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
         <div class="table-wrap">
             <table class="data-table">
                 <caption class="sr-only">Medicine inventory with stock, price and expiration status</caption>
@@ -185,7 +263,7 @@ $sortOptions = [
                         <tr>
                             <td data-label="Medicine">
                                 <div class="medicine-cell">
-                                    <span class="medicine-cell__avatar" aria-hidden="true"><?= e(initials((string) $medicine['name'])) ?></span>
+                                    <?= medicine_image_markup($medicine, 'medicine-thumb--table') ?>
                                     <span class="medicine-cell__text">
                                         <a href="<?= e($viewUrl) ?>"><?= e($medicine['name']) ?></a>
                                         <span><?= e($medicine['generic_name']) ?></span>
@@ -233,6 +311,7 @@ $sortOptions = [
                 </tbody>
             </table>
         </div>
+        <?php endif; ?>
 
         <?php if ($totalPages > 1): ?>
             <nav class="pagination" aria-label="Inventory pages">

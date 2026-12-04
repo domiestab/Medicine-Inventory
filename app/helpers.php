@@ -230,6 +230,10 @@ function icon(string $name, string $class = ''): string
         'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'filter' => '<path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/>',
         'sort' => '<path d="M8 5v14"/><path d="m4.5 8.5 3.5-3.5 3.5 3.5"/><path d="M16 19V5"/><path d="m12.5 15.5 3.5 3.5 3.5-3.5"/>',
+        'list' => '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+        'grid' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+        'image' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+        'upload' => '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
     ];
 
     if (!isset($paths[$name])) {
@@ -342,7 +346,7 @@ function initials(string $name): string
  */
 function inventory_url(array $overrides = []): string
 {
-    $allowed = ['q', 'category', 'sort', 'dir', 'page'];
+    $allowed = ['q', 'category', 'sort', 'dir', 'view', 'page'];
     $query = array_intersect_key($_GET, array_flip($allowed));
     $query = array_map(static fn ($value): string => is_scalar($value) ? (string) $value : '', $query);
     $query = array_merge($query, $overrides);

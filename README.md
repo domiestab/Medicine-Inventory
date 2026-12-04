@@ -21,6 +21,18 @@ Permissions are enforced on the server, not only by hiding buttons:
 
 Users and Guests may view medicine details and use search, category filters, sorting and pagination. Staff and Admin may create, update and delete records.
 
+## Medicine photos and prices
+
+- **Price** is stored as `DECIMAL(10,2)`, must be a number from `0.00` to `9,999,999.99`, and is displayed in Philippine pesos with two decimals, for example `₱12.50`.
+- **Photos** are optional. Staff and Admin can upload or replace one in the add/edit form.
+- Accepted formats are **JPG, PNG and WebP**, with a **2 MB** limit. Files are verified by their real MIME type, not only by the file extension.
+- Photos are stored in `public/uploads/medicines/` with a generated filename; the database stores only that filename. No images are hotlinked from other websites.
+- The list, card and detail views show the photo with alt text. A neutral placeholder is shown when there is no photo or the image fails to load.
+- The inventory can be switched between **List** and **Cards** without losing search, category, sort or pagination settings.
+- Running `tools/db-init.php` adds the optional `image` column to an existing database. Existing medicine records are not changed or deleted.
+
+The medicines inserted by `--seed` are **demo records**. Their prices are placeholders for demonstration only, not real clinic pricing.
+
 ## Account creation and recovery
 
 ### Administrator
@@ -227,7 +239,8 @@ The test covers:
 - direct create/edit/delete requests from User and Guest sessions;
 - administrator-created Staff accounts and Staff CRUD;
 - account password reset and pending-account conversion;
-- validation, pagination, search, filters and sorting;
+- validation, pagination, search, filters, sorting and list/card views;
+- medicine photo upload, replacement, removal, file cleanup and invalid-file rejection;
 - XSS escaping and SQL injection attempts;
 - PHP warnings/errors in responses.
 

@@ -15,7 +15,7 @@ $stock = stock_info($medicine['quantity']);
 
     <div class="danger-card__summary">
         <div class="medicine-cell">
-            <span class="medicine-cell__avatar" aria-hidden="true"><?= e(initials((string) $medicine['name'])) ?></span>
+            <?= medicine_image_markup($medicine, 'medicine-thumb--table') ?>
             <span class="medicine-cell__text">
                 <strong><?= e($medicine['name']) ?></strong>
                 <span><?= e($medicine['generic_name']) ?> · <?= e($medicine['dosage']) ?></span>

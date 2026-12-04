@@ -66,6 +66,90 @@
             updateCount();
         }
 
+        // Swap broken medicine photos for the neutral placeholder.
+        document.querySelectorAll("[data-medicine-image]").forEach(function (image) {
+            const showPlaceholder = function () {
+                const thumb = image.closest("[data-image-thumb]");
+                if (!thumb) {
+                    return;
+                }
+
+                thumb.classList.add("is-missing");
+                thumb.setAttribute("role", "img");
+                thumb.setAttribute("aria-label", thumb.getAttribute("data-fallback-label") || "Image unavailable");
+                image.remove();
+            };
+
+            image.addEventListener("error", showPlaceholder);
+
+            if (image.complete && image.naturalWidth === 0) {
+                showPlaceholder();
+            }
+        });
+
+        // Preview a selected medicine photo before the form is submitted.
+        const imageInput = document.querySelector("[data-image-input]");
+        const imagePreview = document.querySelector("[data-image-preview]");
+        const imageError = document.querySelector("[data-image-error]");
+
+        if (imageInput && imagePreview) {
+            const allowed = ["image/jpeg", "image/png", "image/webp"];
+            const maxBytes = Number(imageInput.getAttribute("data-max-bytes") || 2097152);
+
+            imageInput.addEventListener("change", function () {
+                if (imageError) {
+                    imageError.hidden = true;
+                    imageError.textContent = "";
+                }
+
+                const file = imageInput.files && imageInput.files[0];
+                if (!file) {
+                    return;
+                }
+
+                let message = "";
+                if (allowed.indexOf(file.type) === -1) {
+                    message = "Choose a JPG, PNG or WebP image.";
+                } else if (file.size > maxBytes) {
+                    message = "The image is larger than the 2 MB limit.";
+                }
+
+                if (message !== "") {
+                    if (imageError) {
+                        imageError.textContent = message;
+                        imageError.hidden = false;
+                    }
+                    imageInput.value = "";
+                    return;
+                }
+
+                let thumb = imagePreview.querySelector(".medicine-thumb");
+                if (!thumb) {
+                    thumb = document.createElement("span");
+                    thumb.className = "medicine-thumb medicine-thumb--form";
+                    imagePreview.appendChild(thumb);
+                }
+
+                thumb.classList.remove("is-missing");
+                thumb.removeAttribute("role");
+                thumb.removeAttribute("aria-label");
+
+                let image = thumb.querySelector("img");
+                if (!image) {
+                    image = document.createElement("img");
+                    image.setAttribute("decoding", "async");
+                    thumb.insertBefore(image, thumb.firstChild);
+                }
+
+                const objectUrl = URL.createObjectURL(file);
+                image.alt = "Preview of " + file.name;
+                image.src = objectUrl;
+                image.addEventListener("load", function () {
+                    URL.revokeObjectURL(objectUrl);
+                }, { once: true });
+            });
+        }
+
         // Focus the validation summary so screen reader users hear the errors.
         const errorSummary = document.querySelector("[data-focus-errors]");
         if (errorSummary) {

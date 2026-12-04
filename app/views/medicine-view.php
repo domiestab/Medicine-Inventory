@@ -8,15 +8,26 @@ $canManage = can_manage_inventory();
 ?>
 <a class="back-link" href="<?= e(url('index.php')) ?>"><?= icon('arrow-left') ?> Back to inventory</a>
 
-<div class="page-head">
-    <div class="page-head__text">
-        <p class="eyebrow">Medicine record</p>
-        <h1><?= e($medicine['name']) ?></h1>
-        <p class="page-head__subtitle"><?= e($medicine['generic_name']) ?></p>
-        <div class="page-head__badges">
-            <span class="badge badge--neutral"><?= e($medicine['category']) ?></span>
-            <span class="badge badge--<?= e($stock['tone']) ?>"><?= e($stock['label']) ?></span>
-            <span class="badge badge--<?= e($expiry['tone']) ?>"><?= e($expiry['label']) ?></span>
+<div class="page-head page-head--detail">
+    <div class="medicine-hero">
+        <div class="medicine-hero__media">
+            <?= medicine_image_markup($medicine, 'medicine-thumb--detail', 'eager') ?>
+        </div>
+        <div class="page-head__text">
+            <p class="eyebrow">Medicine record</p>
+            <h1><?= e($medicine['name']) ?></h1>
+            <p class="page-head__subtitle">
+                <?= e($medicine['generic_name']) ?> · <?= e($medicine['dosage']) ?>
+            </p>
+            <div class="page-head__badges">
+                <span class="badge badge--neutral"><?= e($medicine['category']) ?></span>
+                <span class="badge badge--<?= e($stock['tone']) ?>"><?= e($stock['label']) ?></span>
+                <span class="badge badge--<?= e($expiry['tone']) ?>"><?= e($expiry['label']) ?></span>
+            </div>
+            <p class="medicine-hero__price">
+                <?= e(format_price($medicine['price'])) ?>
+                <span>Price per unit</span>
+            </p>
         </div>
     </div>
 

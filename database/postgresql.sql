@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS medicines (
     price NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (price >= 0),
     expiration_date DATE NOT NULL,
     description TEXT,
+    image VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

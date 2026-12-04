@@ -30,9 +30,10 @@ $failures = 0;
 $bodies = [];
 
 /**
+ * @param array<string, string>|null $files Paths keyed by form field name.
  * @return array{status: int, body: string, headers: array<string, string>, error: string}
  */
-function request(string $method, string $path, ?array $post = null): array
+function request(string $method, string $path, ?array $post = null, ?array $files = null): array
 {
     global $baseUrl, $cookieJar, $bodies;
 
@@ -51,7 +52,16 @@ function request(string $method, string $path, ?array $post = null): array
 
     if ($method === 'POST') {
         curl_setopt($curl, CURLOPT_POST, true);
-        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($post ?? []));
+
+        if ($files !== null && $files !== []) {
+            $fields = $post ?? [];
+            foreach ($files as $field => $filePath) {
+                $fields[$field] = new CURLFile($filePath);
+            }
+            curl_setopt($curl, CURLOPT_POSTFIELDS, $fields);
+        } else {
+            curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($post ?? []));
+        }
     } elseif ($method !== 'GET') {
         curl_setopt($curl, CURLOPT_CUSTOMREQUEST, $method);
     }
@@ -94,6 +104,15 @@ function check(string $label, bool $condition, string $detail = ''): void
 
     $failures++;
     fwrite(STDOUT, "FAIL  {$label}" . ($detail !== '' ? " — {$detail}" : '') . "\n");
+}
+
+/**
+ * PHP caches file checks per process. Clear it after the server changes a file.
+ */
+function file_exists_fresh(string $path): bool
+{
+    clearstatcache(true, $path);
+    return is_file($path);
 }
 
 function csrf(string $html): string
@@ -238,6 +257,9 @@ check('Empty filter state is shown', $response['status'] === 200 && str_contains
 $response = request('GET', '/medicine-create.php');
 $createToken = csrf($response['body']);
 check('Create form renders', $response['status'] === 200 && str_contains($response['body'], 'Add a medicine'));
+check('Create form accepts photo uploads', str_contains($response['body'], 'enctype="multipart/form-data"')
+    && str_contains($response['body'], 'accept="image/jpeg,image/png,image/webp"')
+    && str_contains($response['body'], 'Maximum 2 MB'));
 
 $response = request('POST', '/medicine-create.php', [
     'csrf_token' => $createToken,
@@ -257,6 +279,154 @@ check('Created medicine is stored', $created !== null);
 $medicineId = $created !== null ? (int) $created['id'] : 0;
 check('Created quantity is stored', $created !== null && (int) $created['quantity'] === 7);
 check('Created price is stored', $created !== null && (float) $created['price'] === 12.34);
+check('Detail page formats price in pesos', str_contains(
+    request('GET', '/medicine-view.php?id=' . $medicineId)['body'],
+    '₱12.34'
+));
+
+$response = request('GET', '/index.php?q=' . urlencode($createName));
+check('Medicines without a photo show the placeholder', str_contains($response['body'], 'No image available for')
+    && str_contains($response['body'], ' is-missing" role="img"'));
+
+// ---------------------------------------------------------------------------
+// Medicine photos: upload, replace, reject invalid files, remove
+// ---------------------------------------------------------------------------
+$imageName = $createName . ' Photo';
+$imageRow = null;
+$imageFilename = '';
+$imagePath = '';
+$pngPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'meditrack_smoke_' . getmypid() . '.png';
+$pngBytes = base64_decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    true
+);
+file_put_contents($pngPath, $pngBytes === false ? '' : $pngBytes);
+
+$response = request('GET', '/medicine-create.php');
+$imageToken = csrf($response['body']);
+$response = request('POST', '/medicine-create.php', [
+    'csrf_token' => $imageToken,
+    'name' => $imageName,
+    'generic_name' => 'Photo Generic',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '3',
+    'price' => '24.50',
+    'expiration_date' => date('Y-m-d', strtotime('+45 days')),
+    'description' => 'Photo upload test.',
+], ['image' => $pngPath]);
+check('Medicine with a photo can be created', $response['status'] === 302, (string) $response['status'] . ' ' . $response['body']);
+
+$imageRow = db_row($imageName);
+$imageFilename = (string) ($imageRow['image'] ?? '');
+$imagePath = BASE_PATH . '/public/uploads/medicines/' . $imageFilename;
+check('Photo filename is stored in the database', preg_match('/^[a-f0-9]{32}\.png$/', $imageFilename) === 1,
+    $imageFilename);
+check('Uploaded photo exists on disk', $imageFilename !== '' && file_exists_fresh($imagePath));
+$imageId = (int) ($imageRow['id'] ?? 0);
+
+$response = request('GET', '/medicine-view.php?id=' . $imageId);
+check('Detail page shows the uploaded photo with alt text', str_contains($response['body'], 'Photo of ' . $imageName)
+    && str_contains($response['body'], 'data-medicine-image'));
+check('Detail page shows the peso price', str_contains($response['body'], '₱24.50'));
+
+$response = request('GET', '/index.php?view=grid&q=' . urlencode($imageName));
+check('Card view renders medicine cards', $response['status'] === 200
+    && str_contains($response['body'], 'medicine-card')
+    && str_contains($response['body'], 'Photo of ' . $imageName));
+
+$response = request('GET', '/medicine-edit.php?id=' . $imageId);
+$replaceToken = csrf($response['body']);
+$response = request('POST', '/medicine-edit.php?id=' . $imageId, [
+    'csrf_token' => $replaceToken,
+    'name' => $imageName,
+    'generic_name' => 'Photo Generic',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '3',
+    'price' => '24.50',
+    'expiration_date' => date('Y-m-d', strtotime('+45 days')),
+    'description' => 'Photo replacement test.',
+], ['image' => $pngPath]);
+check('Medicine photo can be replaced', $response['status'] === 302, (string) $response['status']);
+
+$replacedRow = db_row($imageName);
+$replacedFilename = (string) ($replacedRow['image'] ?? '');
+check('Replacement photo has a new filename', $replacedFilename !== '' && $replacedFilename !== $imageFilename);
+check('Old photo file is removed', $imageFilename !== '' && !file_exists_fresh($imagePath));
+check('Replacement photo exists on disk', file_exists_fresh(BASE_PATH . '/public/uploads/medicines/' . $replacedFilename));
+$imageFilename = $replacedFilename;
+$imagePath = BASE_PATH . '/public/uploads/medicines/' . $imageFilename;
+
+$textPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'meditrack_smoke_' . getmypid() . '_invalid.txt';
+file_put_contents($textPath, 'This is not an image.');
+$response = request('GET', '/medicine-create.php');
+$invalidImageToken = csrf($response['body']);
+$response = request('POST', '/medicine-create.php', [
+    'csrf_token' => $invalidImageToken,
+    'name' => 'ZZ Smoke Test Invalid Photo ' . $suffix,
+    'generic_name' => 'Invalid Photo',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '1',
+    'price' => '1.00',
+    'expiration_date' => date('Y-m-d'),
+    'description' => '',
+], ['image' => $textPath]);
+check('Invalid photo type is rejected', $response['status'] === 200
+    && str_contains($response['body'], 'Choose a JPG, PNG or WebP image.'));
+check('Invalid photo does not insert a medicine', db_row('ZZ Smoke Test Invalid Photo ' . $suffix) === null);
+
+$largePath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'meditrack_smoke_' . getmypid() . '_large.png';
+file_put_contents($largePath, str_repeat('A', MEDICINE_IMAGE_MAX_BYTES + 1));
+$response = request('GET', '/medicine-create.php');
+$largeToken = csrf($response['body']);
+$response = request('POST', '/medicine-create.php', [
+    'csrf_token' => $largeToken,
+    'name' => 'ZZ Smoke Test Oversized Photo ' . $suffix,
+    'generic_name' => 'Oversized Photo',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '1',
+    'price' => '1.00',
+    'expiration_date' => date('Y-m-d'),
+    'description' => '',
+], ['image' => $largePath]);
+check('Oversized photo is rejected', $response['status'] === 200
+    && str_contains($response['body'], 'larger than the 2 MB limit'));
+check('Oversized photo does not insert a medicine', db_row('ZZ Smoke Test Oversized Photo ' . $suffix) === null);
+
+$response = request('GET', '/medicine-edit.php?id=' . $imageId);
+$removeToken = csrf($response['body']);
+$response = request('POST', '/medicine-edit.php?id=' . $imageId, [
+    'csrf_token' => $removeToken,
+    'name' => $imageName,
+    'generic_name' => 'Photo Generic',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '3',
+    'price' => '24.50',
+    'expiration_date' => date('Y-m-d', strtotime('+45 days')),
+    'description' => 'Photo removal test.',
+    'remove_image' => '1',
+]);
+check('Medicine photo can be removed', $response['status'] === 302, (string) $response['status']);
+$removedRow = db_row($imageName);
+check('Removed photo clears the database value', $removedRow !== null && ($removedRow['image'] ?? null) === null);
+check('Removed photo file is deleted', $imageFilename !== '' && !file_exists_fresh($imagePath));
+
+$response = request('GET', '/medicine-view.php?id=' . $imageId);
+$imageDeleteToken = csrf($response['body']);
+$response = request('POST', '/medicine-delete.php', [
+    'csrf_token' => $imageDeleteToken,
+    'id' => (string) $imageId,
+    'confirmed' => '1',
+]);
+check('Photo test medicine can be deleted', $response['status'] === 302 && db_row($imageName) === null);
+
+@unlink($pngPath);
+@unlink($textPath);
+@unlink($largePath);
 
 // ---------------------------------------------------------------------------
 // Validation and CSRF
@@ -284,6 +454,24 @@ check('Quantity validation message appears', str_contains($response['body'], 'wh
 check('Price validation message appears', str_contains($response['body'], 'price must be a number'));
 check('Date validation message appears', str_contains($response['body'], 'valid calendar date'));
 check('Invalid form does not insert a row', db_count() === $countBefore);
+
+$negativeName = 'ZZ Smoke Test Negative Price ' . $suffix;
+$response = request('GET', '/medicine-create.php');
+$negativeToken = csrf($response['body']);
+$response = request('POST', '/medicine-create.php', [
+    'csrf_token' => $negativeToken,
+    'name' => $negativeName,
+    'generic_name' => 'Negative Price',
+    'category' => 'Other',
+    'dosage' => '1 tablet',
+    'quantity' => '1',
+    'price' => '-1.00',
+    'expiration_date' => date('Y-m-d'),
+    'description' => '',
+]);
+check('Negative price is rejected', $response['status'] === 200
+    && str_contains($response['body'], 'price must be between 0.00'));
+check('Negative price does not insert a medicine', db_row($negativeName) === null);
 
 $response = request('POST', '/medicine-create.php', [
     'name' => 'No CSRF ' . $suffix,

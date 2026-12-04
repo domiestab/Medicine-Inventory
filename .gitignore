@@ -17,3 +17,8 @@ docker-compose.override.yml
 # PHP test output
 tests/.cookies.txt
 tests/*.log
+
+# Uploaded medicine photos (keep the folder and its safety rules)
+public/uploads/medicines/*
+!public/uploads/medicines/.gitkeep
+!public/uploads/medicines/.htaccess

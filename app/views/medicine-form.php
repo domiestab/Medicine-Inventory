@@ -11,6 +11,7 @@ $describedBy = static fn (string $key, string $helpId = ''): string => isset($er
     ? ' aria-invalid="true" aria-describedby="' . e($key) . '-error' . ($helpId !== '' ? ' ' . e($helpId) : '') . '"'
     : '';
 $descriptionLength = mb_strlen($value('description'));
+$hasImage = medicine_image_url($medicine) !== '';
 ?>
 <a class="back-link" href="<?= e(url('index.php')) ?>"><?= icon('arrow-left') ?> Back to inventory</a>
 
@@ -42,6 +43,7 @@ $descriptionLength = mb_strlen($value('description'));
     class="form-card"
     method="post"
     action="<?= e(url($isEdit ? 'medicine-edit.php?id=' . (int) $medicine['id'] : 'medicine-create.php')) ?>"
+    enctype="multipart/form-data"
     data-guard-submit
 >
     <?= csrf_field() ?>
@@ -115,6 +117,47 @@ $descriptionLength = mb_strlen($value('description'));
                 >
                 <?php if (isset($errors['dosage'])): ?>
                     <p class="field-error" id="dosage-error"><?= e($errors['dosage']) ?></p>
+                <?php endif; ?>
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+        <legend>
+            <span class="form-section__icon" aria-hidden="true"><?= icon('image') ?></span>
+            Medicine photo
+        </legend>
+
+        <div class="image-field<?= $invalid('image') ?>">
+            <div class="image-field__preview" data-image-preview>
+                <?= medicine_image_markup($medicine, 'medicine-thumb--form') ?>
+            </div>
+
+            <div class="image-field__controls">
+                <label for="image">Upload a photo <span class="label-optional">(optional)</span></label>
+                <input
+                    type="file"
+                    id="image"
+                    name="image"
+                    accept="image/jpeg,image/png,image/webp"
+                    data-image-input
+                    data-max-bytes="<?= e((string) MEDICINE_IMAGE_MAX_BYTES) ?>"
+                    <?= $describedBy('image', 'image-help') ?>
+                >
+                <p class="form-hint" id="image-help">
+                    JPG, PNG or WebP. Maximum 2 MB. A neutral placeholder is shown when no photo is available.
+                </p>
+                <p class="field-error" id="image-client-error" data-image-error hidden></p>
+
+                <?php if ($isEdit && $hasImage): ?>
+                    <label class="checkbox-field" for="remove_image">
+                        <input type="checkbox" id="remove_image" name="remove_image" value="1">
+                        <span>Remove the current photo</span>
+                    </label>
+                <?php endif; ?>
+
+                <?php if (isset($errors['image'])): ?>
+                    <p class="field-error" id="image-error"><?= e($errors['image']) ?></p>
                 <?php endif; ?>
             </div>
         </div>
