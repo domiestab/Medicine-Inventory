@@ -22,7 +22,12 @@ if ($medicine === null) {
 if (!isset($_POST['confirmed'])) {
     render_page('medicine-delete', [
         'pageTitle' => 'Delete medicine',
-        'activeNav' => 'inventory',
+        'activeNav' => 'delete',
+        'breadcrumb' => [
+            ['label' => 'Dashboard', 'url' => url('index.php')],
+            ['label' => 'All medicines', 'url' => url('index.php?scope=all#inventory')],
+            ['label' => 'Delete medicine'],
+        ],
         'medicine' => $medicine,
     ]);
     exit;

@@ -2,6 +2,19 @@
 
 A small, dependency-free medicine inventory built with PHP 8.3, PDO, HTML, CSS and vanilla JavaScript. It runs on MySQL/MariaDB under XAMPP and on PostgreSQL on Render.
 
+## Dashboard and navigation
+
+The signed-in area uses a dark teal sidebar with grouped navigation:
+
+- **Overview:** Dashboard
+- **Inventory:** All medicines, Add medicine (Staff/Admin), Low stock and Expiry alerts
+- **Admin:** Accounts (Administrator only)
+- **Sidebar footer:** signed-in username, role and sign-out
+
+The dashboard shows the quick actions, medicine summary cards, an **Inventory by category** chart and the medicine list. The list has a **Table / Cards** switch; Table is the default. Low stock means 10 or fewer units. Expiry alerts include both expired medicines and medicines expiring within the next 30 days. These views keep search, category, sort and pagination links working.
+
+On phones and tablets the sidebar becomes a slide-over menu with a backdrop, Escape-to-close and focus handling. The layout is responsive, keyboard accessible and uses labelled photos, status badges and empty/loading states.
+
 ## Roles and permissions
 
 | Role | Created by | Can view, search and filter | Can add, edit and delete medicines | Can manage accounts |
@@ -239,7 +252,8 @@ The test covers:
 - direct create/edit/delete requests from User and Guest sessions;
 - administrator-created Staff accounts and Staff CRUD;
 - account password reset and pending-account conversion;
-- validation, pagination, search, filters, sorting and list/card views;
+- sidebar navigation, active states, quick actions, category chart and topbar breadcrumb;
+- validation, pagination, search, category filters, low-stock and expiry filters, sorting and table/card views;
 - medicine photo upload, replacement, removal, file cleanup and invalid-file rejection;
 - XSS escaping and SQL injection attempts;
 - PHP warnings/errors in responses.

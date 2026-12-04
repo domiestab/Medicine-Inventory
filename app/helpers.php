@@ -234,6 +234,15 @@ function icon(string $name, string $class = ''): string
         'grid' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
         'image' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
         'upload' => '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+        'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+        'menu' => '<path d="M4 6h16M4 12h16M4 18h16"/>',
+        'bell' => '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+        'users' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        'trending-up' => '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+        'chevron-down' => '<path d="m6 9 6 6 6-6"/>',
+        'arrow-up-right' => '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+        'clipboard' => '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M9 10h6M9 14h6M9 18h4"/>',
+        'refresh' => '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
     ];
 
     if (!isset($paths[$name])) {
@@ -346,7 +355,7 @@ function initials(string $name): string
  */
 function inventory_url(array $overrides = []): string
 {
-    $allowed = ['q', 'category', 'sort', 'dir', 'view', 'page'];
+    $allowed = ['q', 'category', 'sort', 'dir', 'view', 'page', 'scope', 'stock', 'expiry'];
     $query = array_intersect_key($_GET, array_flip($allowed));
     $query = array_map(static fn ($value): string => is_scalar($value) ? (string) $value : '', $query);
     $query = array_merge($query, $overrides);

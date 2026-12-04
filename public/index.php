@@ -14,6 +14,9 @@ if (!in_array($category, MEDICINE_CATEGORIES, true)) {
 }
 
 $view = get_string('view', 'list') === 'grid' ? 'grid' : 'list';
+$scope = get_string('scope') === 'all' ? 'all' : '';
+$stock = get_string('stock') === 'low' ? 'low' : '';
+$expiry = get_string('expiry') === 'alerts' ? 'alerts' : '';
 
 $sortMap = [
     'name' => 'name',
@@ -53,6 +56,15 @@ if ($category !== '') {
     $params['category'] = $category;
 }
 
+if ($stock === 'low') {
+    $where[] = 'quantity <= 10';
+}
+
+if ($expiry === 'alerts') {
+    $where[] = 'expiration_date <= :expiry_soon';
+    $params['expiry_soon'] = date('Y-m-d', strtotime('+30 days'));
+}
+
 $whereSql = $where !== [] ? ' WHERE ' . implode(' AND ', $where) : '';
 
 $countStatement = db()->prepare('SELECT COUNT(*) FROM medicines' . $whereSql);
@@ -74,18 +86,43 @@ $statement->execute($params);
 $medicines = $statement->fetchAll();
 
 $summary = medicine_summary();
+$categoryCounts = medicine_category_counts();
+
+if ($stock === 'low') {
+    $pageTitle = 'Low stock';
+    $activeNav = 'low-stock';
+} elseif ($expiry === 'alerts') {
+    $pageTitle = 'Expiry alerts';
+    $activeNav = 'expiry';
+} elseif ($scope === 'all') {
+    $pageTitle = 'All medicines';
+    $activeNav = 'medicines';
+} else {
+    $pageTitle = 'Dashboard';
+    $activeNav = 'dashboard';
+}
+
+$breadcrumb = [
+    ['label' => $pageTitle === 'Dashboard' ? 'Home' : 'Dashboard', 'url' => url('index.php')],
+    ['label' => $pageTitle],
+];
 
 render_page('dashboard', [
-    'pageTitle' => 'Inventory',
-    'activeNav' => 'inventory',
+    'pageTitle' => $pageTitle,
+    'activeNav' => $activeNav,
+    'breadcrumb' => $breadcrumb,
     'medicines' => $medicines,
     'summary' => $summary,
+    'categoryCounts' => $categoryCounts,
     'filters' => [
         'q' => $search,
         'category' => $category,
         'sort' => $sort,
         'dir' => $dir,
         'view' => $view,
+        'scope' => $scope,
+        'stock' => $stock,
+        'expiry' => $expiry,
     ],
     'page' => $page,
     'perPage' => $perPage,

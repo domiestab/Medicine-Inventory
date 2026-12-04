@@ -39,6 +39,10 @@ if (is_post()) {
 render_page('medicine-form', [
     'pageTitle' => 'Add medicine',
     'activeNav' => 'add',
+    'breadcrumb' => [
+        ['label' => 'Dashboard', 'url' => url('index.php')],
+        ['label' => 'Add medicine'],
+    ],
     'medicine' => $medicine,
     'errors' => $errors,
     'isEdit' => false,

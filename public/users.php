@@ -55,6 +55,10 @@ if (is_post()) {
 render_page('users', [
     'pageTitle' => 'Accounts',
     'activeNav' => 'accounts',
+    'breadcrumb' => [
+        ['label' => 'Dashboard', 'url' => url('index.php')],
+        ['label' => 'Accounts'],
+    ],
     'accounts' => list_accounts(),
     'errors' => $errors,
     'newUsername' => $newUsername,

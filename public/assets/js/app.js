@@ -25,6 +25,109 @@
             });
         });
 
+        // Collapsible sidebar on tablets and phones.
+        const shell = document.querySelector("[data-app-shell]");
+        const sidebar = document.querySelector("[data-sidebar]");
+        const sidebarOpen = document.querySelector("[data-sidebar-open]");
+        const sidebarClose = document.querySelector("[data-sidebar-close]");
+        const sidebarBackdrop = document.querySelector("[data-sidebar-backdrop]");
+        const mobileNav = window.matchMedia("(max-width: 1024px)");
+
+        if (shell && sidebar && sidebarOpen) {
+            const syncSidebar = function () {
+                const isOpen = shell.classList.contains("sidebar-open");
+                const isMobile = mobileNav.matches;
+
+                sidebar.inert = isMobile && !isOpen;
+                sidebar.setAttribute("aria-hidden", isMobile && !isOpen ? "true" : "false");
+                sidebarOpen.setAttribute("aria-expanded", isOpen ? "true" : "false");
+                document.body.classList.toggle("has-sidebar-open", isOpen && isMobile);
+                if (sidebarBackdrop) {
+                    sidebarBackdrop.hidden = !(isOpen && isMobile);
+                }
+            };
+
+            const setSidebar = function (open, restoreFocus) {
+                shell.classList.toggle("sidebar-open", open);
+                syncSidebar();
+
+                if (open && sidebarClose) {
+                    sidebarClose.focus();
+                } else if (restoreFocus !== false) {
+                    sidebarOpen.focus();
+                }
+            };
+
+            syncSidebar();
+            mobileNav.addEventListener("change", function () {
+                if (!mobileNav.matches) {
+                    shell.classList.remove("sidebar-open");
+                }
+                syncSidebar();
+            });
+
+            sidebarOpen.addEventListener("click", function () {
+                setSidebar(true);
+            });
+
+            if (sidebarClose) {
+                sidebarClose.addEventListener("click", function () {
+                    setSidebar(false);
+                });
+            }
+
+            if (sidebarBackdrop) {
+                sidebarBackdrop.addEventListener("click", function () {
+                    setSidebar(false);
+                });
+            }
+
+            sidebar.querySelectorAll(".sidebar__link").forEach(function (link) {
+                link.addEventListener("click", function () {
+                    if (mobileNav.matches) {
+                        shell.classList.remove("sidebar-open");
+                        syncSidebar();
+                    }
+                });
+            });
+
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && shell.classList.contains("sidebar-open")) {
+                    setSidebar(false);
+                }
+            });
+        }
+
+        // Show a short loading state while an inventory filter is submitted.
+        document.querySelectorAll("[data-inventory-filter]").forEach(function (form) {
+            form.addEventListener("submit", function () {
+                const panel = form.closest(".inventory-panel");
+                const loading = panel ? panel.querySelector("[data-loading-state]") : null;
+
+                form.setAttribute("aria-busy", "true");
+                if (panel) {
+                    panel.classList.add("is-loading");
+                }
+                if (loading) {
+                    loading.hidden = false;
+                }
+            });
+        });
+
+        window.addEventListener("pageshow", function () {
+            document.querySelectorAll("[data-inventory-filter]").forEach(function (form) {
+                form.removeAttribute("aria-busy");
+                const panel = form.closest(".inventory-panel");
+                const loading = panel ? panel.querySelector("[data-loading-state]") : null;
+                if (panel) {
+                    panel.classList.remove("is-loading");
+                }
+                if (loading) {
+                    loading.hidden = true;
+                }
+            });
+        });
+
         // Show / hide each password field, for example on login and register.
         document.querySelectorAll("[data-password-toggle]").forEach(function (passwordToggle) {
             const targetId = passwordToggle.getAttribute("aria-controls");

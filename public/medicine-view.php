@@ -18,7 +18,12 @@ if ($medicine === null) {
 }
 
 render_page('medicine-view', [
-    'pageTitle' => (string) $medicine['name'],
-    'activeNav' => 'inventory',
+    'pageTitle' => 'Medicine details',
+    'activeNav' => 'view',
+    'breadcrumb' => [
+        ['label' => 'Dashboard', 'url' => url('index.php')],
+        ['label' => 'All medicines', 'url' => url('index.php?scope=all#inventory')],
+        ['label' => (string) $medicine['name']],
+    ],
     'medicine' => $medicine,
 ]);

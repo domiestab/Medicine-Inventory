@@ -232,8 +232,8 @@ $summaryStmt = db()->prepare(
 $summaryStmt->execute(['today_start' => $today, 'soon_end' => $soon, 'today_expired' => $today]);
 $expectedSummary = $summaryStmt->fetch();
 
-foreach (['Total medicines' => 'total', 'Low stock' => 'low_stock', 'Expiring soon' => 'expiring', 'Expired' => 'expired'] as $label => $key) {
-    $pattern = '/' . preg_quote($label, '/') . '.*?stat-card__value">(\d+)</s';
+foreach (['Total medicines' => 'total', 'Low stock' => 'low_stock', 'Expiring in 30 days' => 'expiring', 'Expired' => 'expired'] as $label => $key) {
+    $pattern = '/stat-card__label">' . preg_quote($label, '/') . '<\/span>\s*<span class="stat-card__value">(\d+)</s';
     preg_match($pattern, $indexHtml, $matches);
     check(
         'Summary card is correct: ' . $label,
@@ -241,6 +241,57 @@ foreach (['Total medicines' => 'total', 'Low stock' => 'low_stock', 'Expiring so
         'expected ' . (int) $expectedSummary[$key] . ', found ' . ($matches[1] ?? 'none')
     );
 }
+
+check('Sidebar shows the main navigation', str_contains($indexHtml, '>Dashboard<')
+    && str_contains($indexHtml, '>All medicines<')
+    && str_contains($indexHtml, '>Low stock<')
+    && str_contains($indexHtml, '>Expiry alerts<'));
+check('Sidebar highlights the dashboard', preg_match('/sidebar__link is-active[\s\S]*?<span>Dashboard<\/span>/', $indexHtml) === 1);
+check('Sidebar has a mobile menu control', str_contains($indexHtml, 'data-sidebar-open')
+    && str_contains($indexHtml, 'aria-controls="app-sidebar"'));
+check('Quick actions link to the real pages', str_contains($indexHtml, '/medicine-create.php')
+    && str_contains($indexHtml, '/index.php?stock=low#inventory')
+    && str_contains($indexHtml, '/index.php?expiry=alerts#inventory')
+    && str_contains($indexHtml, '/users.php'));
+check('Dashboard renders the category chart', str_contains($indexHtml, 'Inventory by category')
+    && str_contains($indexHtml, 'bar-chart__progress'));
+check('Dashboard shows the topbar user and breadcrumb', str_contains($indexHtml, 'class="breadcrumb"')
+    && str_contains($indexHtml, 'topbar__user'));
+check('Table is the default inventory layout', str_contains($indexHtml, 'data-table')
+    && !str_contains($indexHtml, 'medicine-grid'));
+check('Inventory form exposes a loading state', str_contains($indexHtml, 'data-loading-state'));
+
+$response = request('GET', '/index.php?view=grid');
+check('Card view renders medicine cards', $response['status'] === 200
+    && str_contains($response['body'], 'medicine-grid')
+    && str_contains($response['body'], 'medicine-card')
+    && str_contains($response['body'], 'medicine-thumb--card'));
+
+$response = request('GET', '/index.php?scope=all');
+check('All medicines view works', $response['status'] === 200
+    && str_contains($response['body'], 'All medicines')
+    && preg_match('/sidebar__link is-active[\s\S]*?<span>All medicines<\/span>/', $response['body']) === 1);
+
+$response = request('GET', '/index.php?stock=low');
+$lowCount = (int) db()->query('SELECT COUNT(*) FROM medicines WHERE quantity <= 10')->fetchColumn();
+preg_match_all('/class="medicine-cell"/', $response['body'], $lowCells);
+check('Low stock filter works', $response['status'] === 200
+    && str_contains($response['body'], 'Showing medicines with')
+    && str_contains($response['body'], 'name="stock" value="low"')
+    && count($lowCells[0]) === min(10, $lowCount));
+check('Low stock navigation is highlighted', preg_match('/sidebar__link is-active[\s\S]*?<span>Low stock<\/span>/', $response['body']) === 1);
+
+$response = request('GET', '/index.php?expiry=alerts');
+$expiryCount = (int) db()->query(
+    'SELECT COUNT(*) FROM medicines WHERE expiration_date <= ' . db()->quote($soon)
+)->fetchColumn();
+preg_match_all('/class="medicine-cell"/', $response['body'], $expiryCells);
+check('Expiry alerts filter works', $response['status'] === 200
+    && str_contains($response['body'], 'expired')
+    && str_contains($response['body'], 'expiring within 30 days')
+    && str_contains($response['body'], 'name="expiry" value="alerts"')
+    && count($expiryCells[0]) === min(10, $expiryCount));
+check('Expiry alerts navigation is highlighted', preg_match('/sidebar__link is-active[\s\S]*?<span>Expiry alerts<\/span>/', $response['body']) === 1);
 
 $response = request('GET', '/index.php?page=2');
 check('Pagination renders a second page', $response['status'] === 200 && str_contains($response['body'], 'Page 2 of'));

@@ -377,6 +377,27 @@ function delete_medicine(int $id): bool
 }
 
 /**
+ * Medicine totals grouped by category, including categories with no records.
+ *
+ * @return array<string, int>
+ */
+function medicine_category_counts(): array
+{
+    $counts = array_fill_keys(MEDICINE_CATEGORIES, 0);
+
+    $rows = db()->query('SELECT category, COUNT(*) AS total FROM medicines GROUP BY category')->fetchAll();
+    foreach ($rows as $row) {
+        $category = (string) ($row['category'] ?? '');
+        if ($category === '') {
+            continue;
+        }
+        $counts[$category] = (int) ($row['total'] ?? 0);
+    }
+
+    return $counts;
+}
+
+/**
  * Inventory-wide counts for the dashboard cards.
  *
  * @return array{total: int, low_stock: int, expiring: int, expired: int}

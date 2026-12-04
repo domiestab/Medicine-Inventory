@@ -70,7 +70,12 @@ if (is_post()) {
 
 render_page('medicine-form', [
     'pageTitle' => 'Edit medicine',
-    'activeNav' => 'inventory',
+    'activeNav' => 'edit',
+    'breadcrumb' => [
+        ['label' => 'Dashboard', 'url' => url('index.php')],
+        ['label' => 'All medicines', 'url' => url('index.php?scope=all#inventory')],
+        ['label' => 'Edit medicine'],
+    ],
     'medicine' => $medicine,
     'errors' => $errors,
     'isEdit' => true,
